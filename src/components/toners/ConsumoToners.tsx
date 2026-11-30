@@ -92,16 +92,14 @@ export function usePedidoSugerido(
       });
       if (error || !pedido) throw new Error(error?.message || "No se pudo crear el pedido");
       const p = pedido as { id: string; numero: number };
-      const { error: errItems } = await api
-        .from("toner_pedido_items")
-        .insert(
-          aPedir.map((f) => ({
-            pedido_id: p.id,
-            modelo_id: f.id,
-            cantidad: f.sugerido,
-            stock_al_pedir: f.stock,
-          })),
-        );
+      const { error: errItems } = await api.from("toner_pedido_items").insert(
+        aPedir.map((f) => ({
+          pedido_id: p.id,
+          modelo_id: f.id,
+          cantidad: f.sugerido,
+          stock_al_pedir: f.stock,
+        })),
+      );
       if (errItems) throw new Error(errItems.message);
       toast.success(`Pedido PED-${p.numero} creado en borrador: revisalo antes de enviarlo`);
       await qc.invalidateQueries({ queryKey: ["toner_pedidos"] });

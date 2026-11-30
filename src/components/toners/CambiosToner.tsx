@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -119,13 +119,19 @@ function CampoCodigo({
   onCambio,
   ayuda,
   icono,
+  sugerencias,
+  deshabilitado,
 }: {
   etiqueta: string;
   valor: string;
   onCambio: (v: string) => void;
   ayuda: (info: InfoCodigo | null, buscando: boolean) => ReactNode;
   icono: ReactNode;
+  /** Códigos para autocompletar (los del modelo elegido que están en el depósito). */
+  sugerencias?: string[];
+  deshabilitado?: string;
 }) {
+  const listaId = useId();
   const [escanear, setEscanear] = useState(false);
   const [info, setInfo] = useState<InfoCodigo | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -150,10 +156,19 @@ function CampoCodigo({
         <Input
           value={valor}
           onChange={(e) => onCambio(e.target.value.toUpperCase())}
-          placeholder="Ej.: HP58 012"
-          className="font-mono uppercase"
+          placeholder={deshabilitado ?? "Ej.: HP58 012"}
+          className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
           autoComplete="off"
+          list={sugerencias?.length ? listaId : undefined}
+          disabled={!!deshabilitado}
         />
+        {sugerencias?.length ? (
+          <datalist id={listaId}>
+            {sugerencias.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -161,6 +176,7 @@ function CampoCodigo({
           className="shrink-0"
           title="Escanear la etiqueta"
           onClick={() => setEscanear(true)}
+          disabled={!!deshabilitado}
         >
           <ScanLine className="size-4" />
         </Button>
@@ -210,9 +226,9 @@ function FormCambio({
     tecnico: profile?.id ?? "",
     sector: "",
     activo: null as string | null,
+    modelo: "",
     entra: "",
     sinEtiqueta: false,
-    modelo: "",
     sale: "",
     saleSinCodigo: false,
     obs: "",
@@ -225,17 +241,41 @@ function FormCambio({
   const set = <K extends keyof ReturnType<typeof vacio>>(k: K, v: ReturnType<typeof vacio>[K]) =>
     setF((x) => ({ ...x, [k]: v }));
 
-  // Al elegir la impresora se completa el sector (si está vacío).
+  const modeloSel = modelos.find((m) => m.id === f.modelo);
+  // Códigos del modelo elegido que están en el depósito, para autocompletar.
+  const { data: codigosModelo = [] } = useQuery({
+    queryKey: ["toner_unidades", "disponibles", f.modelo],
+    enabled: !!f.modelo,
+    queryFn: async () =>
+      (
+        ((
+          await api
+            .from("toner_unidades")
+            .select("codigo")
+            .eq("modelo_id", f.modelo)
+            .eq("estado", "en_stock")
+            .order("codigo")
+        ).data ?? []) as { codigo: string }[]
+      ).map((u) => u.codigo),
+  });
+
+  // Al elegir la impresora se completa el sector y el modelo que usa (si están vacíos).
   const elegirImpresora = (id: string | null) => {
     const a = activos.find((x) => x.id === id);
-    setF((x) => ({ ...x, activo: id, sector: x.sector || a?.sector || "" }));
+    setF((x) => ({
+      ...x,
+      activo: id,
+      sector: x.sector || a?.sector || "",
+      modelo: x.modelo || (a?.toner_modelo_id ?? ""),
+    }));
   };
 
   const guardar = async () => {
     if (!f.sector.trim()) return toast.error("Indicá el sector");
+    if (!modeloSel) return toast.error("Elegí el modelo del tóner que entra");
+    if (modeloSel.stock < 1) return toast.error(`No hay ${modeloSel.nombre} en el depósito`);
     if (!f.sinEtiqueta && !f.entra.trim())
-      return toast.error("Indicá el código del tóner que entra (o marcá «sin etiqueta»)");
-    if (f.sinEtiqueta && !f.modelo) return toast.error("Elegí el modelo del tóner que entra");
+      return toast.error("Indicá el código del tóner que entra (o marcá «no tiene etiqueta»)");
     setGuardando(true);
     const tecnico = perfiles.find((p) => p.id === f.tecnico);
     const { data, error } = await api.rpc("registrar_cambio_toner", {
@@ -245,7 +285,7 @@ function FormCambio({
       _tecnico_id: f.tecnico || null,
       _tecnico_nombre: tecnico?.full_name ?? profile?.full_name ?? "",
       _codigo_entra: f.sinEtiqueta ? null : f.entra,
-      _modelo_id: f.sinEtiqueta ? f.modelo : null,
+      _modelo_id: f.modelo,
       _codigo_sale: f.saleSinCodigo ? null : f.sale || null,
       _observacion: f.obs,
     });
@@ -270,7 +310,7 @@ function FormCambio({
         </p>
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-2">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid content-start gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Fecha y hora</Label>
             <Input
@@ -318,36 +358,53 @@ function FormCambio({
         </div>
 
         <div className="grid gap-3">
+          <div className="space-y-1.5">
+            <Label>Modelo de tóner que se pone</Label>
+            <Select
+              value={f.modelo}
+              onValueChange={(v) => setF((x) => ({ ...x, modelo: v, entra: "" }))}
+            >
+              <SelectTrigger className="h-11">
+                <SelectValue placeholder="Elegí el modelo del depósito" />
+              </SelectTrigger>
+              <SelectContent>
+                {modelos.map((m) => (
+                  <SelectItem key={m.id} value={m.id} disabled={m.stock < 1}>
+                    {m.nombre} · {m.stock < 1 ? "sin stock" : `hay ${m.stock}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {modeloSel
+                ? `Se descuenta 1 ${modeloSel.nombre} del depósito (quedan ${Math.max(modeloSel.stock - 1, 0)}).`
+                : "El descuento del depósito sale de este modelo."}
+            </p>
+          </div>
           <div className="rounded-xl border border-ok/30 bg-ok/5 p-3">
             {f.sinEtiqueta ? (
-              <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5">
-                  <ArrowDownToLine className="size-4 text-ok" /> Tóner que entra (sin etiqueta)
-                </Label>
-                <Select value={f.modelo} onValueChange={(v) => set("modelo", v)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Elegí el modelo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modelos.map((m) => (
-                      <SelectItem key={m.id} value={m.id} disabled={m.stock < 1}>
-                        {m.nombre} (hay {m.stock})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <ArrowDownToLine className="size-4 text-ok" /> Sin etiqueta: se descuenta solo por
+                el modelo.
+              </p>
             ) : (
               <CampoCodigo
-                etiqueta="Tóner que entra (sale del depósito)"
+                etiqueta="Código del tóner que entra"
                 icono={<ArrowDownToLine className="size-4 text-ok" />}
                 valor={f.entra}
                 onCambio={(v) => set("entra", v)}
+                sugerencias={codigosModelo}
+                deshabilitado={f.modelo ? undefined : "Primero elegí el modelo"}
                 ayuda={(info, buscando) =>
                   buscando ? (
                     <span className="text-muted-foreground">Buscando…</span>
                   ) : !info ? (
                     <span className="text-crit">No existe ese código</span>
+                  ) : info.unidad.modelo_id !== f.modelo ? (
+                    <span className="text-crit">
+                      Este código es de un {info.unidad.modelo}, no de un{" "}
+                      {modeloSel?.nombre ?? "modelo elegido"}
+                    </span>
                   ) : info.unidad.estado === "en_stock" ? (
                     <span className="text-ok">✓ {info.unidad.modelo} · en depósito</span>
                   ) : (
@@ -365,7 +422,7 @@ function FormCambio({
                 checked={f.sinEtiqueta}
                 onCheckedChange={(v) => set("sinEtiqueta", v === true)}
               />{" "}
-              No tiene etiqueta: elegir el modelo
+              No tiene etiqueta (se descuenta por el modelo)
             </label>
           </div>
 
@@ -376,7 +433,7 @@ function FormCambio({
               </p>
             ) : (
               <CampoCodigo
-                etiqueta="Tóner que se retira (se descarta)"
+                etiqueta="Código del tóner que se retira (se descarta)"
                 icono={<ArrowUpFromLine className="size-4 text-muted-foreground" />}
                 valor={f.sale}
                 onCambio={(v) => set("sale", v)}
@@ -388,8 +445,17 @@ function FormCambio({
                       Código desconocido: se guarda igual como texto
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">
+                    <span
+                      className={
+                        f.modelo && info.unidad.modelo_id !== f.modelo
+                          ? "text-warn"
+                          : "text-muted-foreground"
+                      }
+                    >
                       {info.unidad.modelo}
+                      {f.modelo && info.unidad.modelo_id !== f.modelo
+                        ? " (distinto del que entra)"
+                        : ""}
                       {info.unidad.instalada_at
                         ? ` · instalado el ${new Date(info.unidad.instalada_at).toLocaleDateString("es-AR")}${info.unidad.instalada_sector ? ` en ${info.unidad.instalada_sector}` : ""}`
                         : ""}
@@ -542,7 +608,9 @@ export function CambiosToner({
         .lte("fecha", hasta)
         .order("fecha", { ascending: false });
       if (error) throw error;
-      return ((data ?? []) as CambioToner[]).filter((c) => new Date(c.fecha).getTime() < new Date(hasta).getTime());
+      return ((data ?? []) as CambioToner[]).filter(
+        (c) => new Date(c.fecha).getTime() < new Date(hasta).getTime(),
+      );
     },
   });
   // Sectores conocidos (de los cambios y de Activos IT) para autocompletar.

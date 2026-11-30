@@ -72,16 +72,14 @@ export function IngresarStock({
     if (!modelo) return toast.error("Elegí el modelo");
     if (n < 1) return toast.error("Indicá la cantidad");
     setGuardando(true);
-    const { error } = await api
-      .from("toner_movimientos")
-      .insert({
-        modelo_id: modelo.id,
-        tipo: "ingreso",
-        cantidad: n,
-        responsable,
-        notas: notas.trim() || null,
-        motivo: "ingreso",
-      });
+    const { error } = await api.from("toner_movimientos").insert({
+      modelo_id: modelo.id,
+      tipo: "ingreso",
+      cantidad: n,
+      responsable,
+      notas: notas.trim() || null,
+      motivo: "ingreso",
+    });
     if (error) {
       setGuardando(false);
       return toast.error(error.message);

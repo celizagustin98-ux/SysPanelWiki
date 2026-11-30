@@ -38,7 +38,11 @@ type Stats = {
     duracion: number | null;
     ultimo: string;
     modelo: string;
+    modelos: string;
+    impresoras: number;
+    ult30: number;
   }[];
+  lista_sectores?: string[];
   impresoras: {
     id: string;
     codigo: string;
@@ -284,17 +288,36 @@ export function EstadisticasToner() {
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={sector ?? "todos"}
+          onValueChange={(v) => setSector(v === "todos" ? null : v)}
+        >
+          <SelectTrigger
+            className={cn("h-9 w-52 text-xs", sector && "border-primary/50 text-primary")}
+          >
+            <MapPin className="size-3.5" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todos los sectores</SelectItem>
+            {(data?.lista_sectores ?? []).map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {sector && (
           <button
             type="button"
             onClick={() => setSector(null)}
             className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary"
           >
-            <MapPin className="size-3" /> {sector} <X className="size-3" />
+            Quitar filtro <X className="size-3" />
           </button>
         )}
         <span className="ml-auto text-xs text-muted-foreground">
-          Basado en los cambios de tóner registrados · tocá un sector para ver solo ese lugar
+          Sale de los cambios de tóner registrados · tocá un sector para ver solo ese lugar
         </span>
       </div>
 
@@ -404,31 +427,113 @@ export function EstadisticasToner() {
             </Card>
           </div>
 
+          <Card className="panel">
+            <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <MapPin className="size-4 text-primary" /> Estadísticas por sector
+              </CardTitle>
+              <span className="text-xs text-muted-foreground">
+                {data!.sectores.length} sectores · últimos {dias} días
+              </span>
+            </CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              <table className="w-full min-w-[760px] text-sm [&_td]:whitespace-nowrap">
+                <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2 text-left">Sector</th>
+                    <th className="px-3 py-2 text-left">Cambios</th>
+                    <th className="px-3 py-2 text-right">Últ. 30 días</th>
+                    <th className="px-3 py-2 text-right">Cada cuánto</th>
+                    <th className="px-3 py-2 text-right">Dura un tóner</th>
+                    <th className="px-3 py-2 text-right">Impresoras</th>
+                    <th className="px-3 py-2 text-right">Último cambio</th>
+                    <th className="px-4 py-2 text-right">Próximo estimado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data!.sectores.map((s) => {
+                    const pct = k?.cambios ? Math.round((s.cambios / k.cambios) * 100) : 0;
+                    const prox = data!.proximos
+                      .filter((p) => p.sector.toLowerCase() === s.sector.toLowerCase())
+                      .map((p) => diasHasta(p.proximo))
+                      .sort((a, b) => a - b)[0];
+                    return (
+                      <tr
+                        key={s.sector}
+                        onClick={() => setSector(sector === s.sector ? null : s.sector)}
+                        className={cn(
+                          "fila-clic cursor-pointer border-t border-border/50",
+                          sector === s.sector && "bg-primary/10",
+                        )}
+                      >
+                        <td className="px-4 py-2">
+                          <p className="font-medium">{s.sector}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{s.modelos}</p>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <span className="num w-6 text-right font-semibold">{s.cambios}</span>
+                            <span className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
+                              <span
+                                className="crece-x block h-full rounded-full bg-primary"
+                                style={{ width: `${(s.cambios / maxSector) * 100}%` }}
+                              />
+                            </span>
+                            <span className="num text-[11px] text-muted-foreground">{pct}%</span>
+                          </div>
+                        </td>
+                        <td className="num px-3 py-2 text-right">{s.ult30}</td>
+                        <td className="num px-3 py-2 text-right text-muted-foreground">
+                          {s.cambios > 1 ? `cada ~${Math.round(dias / s.cambios)} d` : "—"}
+                        </td>
+                        <td className="num px-3 py-2 text-right">
+                          {s.duracion ? `${s.duracion} días` : "—"}
+                        </td>
+                        <td className="num px-3 py-2 text-right text-muted-foreground">
+                          {s.impresoras || "—"}
+                        </td>
+                        <td className="num px-3 py-2 text-right text-muted-foreground">
+                          {fecha(s.ultimo)}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          {prox == null ? (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          ) : (
+                            <Badge
+                              variant={prox < 0 ? "crit" : prox <= 7 ? "warn" : "secondary"}
+                              className="num"
+                            >
+                              {prox < 0
+                                ? `Vencido hace ${-prox} d`
+                                : prox === 0
+                                  ? "Hoy"
+                                  : `En ${prox} d`}
+                            </Badge>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {data!.sectores.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-4 py-6 text-center text-sm text-muted-foreground"
+                      >
+                        Sin cambios en el período.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <p className="border-t border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+                «Dura un tóner»: promedio entre que se pone y se retira. «Próximo estimado»: último
+                cambio + duración promedio de ese lugar.
+              </p>
+            </CardContent>
+          </Card>
+
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="panel">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <MapPin className="size-4 text-primary" /> Consumo por sector
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="max-h-[340px] space-y-0.5 overflow-y-auto">
-                {data!.sectores.map((s) => (
-                  <FilaRanking
-                    key={s.sector}
-                    titulo={s.sector}
-                    sub={s.modelo}
-                    valor={s.cambios}
-                    max={maxSector}
-                    extra={s.duracion ? `dura ${s.duracion} d` : undefined}
-                    activo={sector === s.sector}
-                    onClick={() => setSector(sector === s.sector ? null : s.sector)}
-                  />
-                ))}
-                {data!.sectores.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Sin cambios en el período.</p>
-                )}
-              </CardContent>
-            </Card>
             <Card className="panel">
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm">
@@ -451,6 +556,18 @@ export function EstadisticasToner() {
                     Elegí la impresora al registrar los cambios para ver este ranking.
                   </p>
                 )}
+              </CardContent>
+            </Card>
+            <Card className="panel">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Users className="size-4 text-primary" /> Quién hace los cambios
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-0.5">
+                {data!.tecnicos.map((t) => (
+                  <FilaRanking key={t.nombre} titulo={t.nombre} valor={t.cambios} max={maxTec} />
+                ))}
               </CardContent>
             </Card>
           </div>
@@ -521,18 +638,6 @@ export function EstadisticasToner() {
                 </CardHeader>
                 <CardContent>
                   <Barras datos={semana} alto={90} />
-                </CardContent>
-              </Card>
-              <Card className="panel">
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <Users className="size-4 text-primary" /> Quién hace los cambios
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-0.5">
-                  {data!.tecnicos.map((t) => (
-                    <FilaRanking key={t.nombre} titulo={t.nombre} valor={t.cambios} max={maxTec} />
-                  ))}
                 </CardContent>
               </Card>
             </div>

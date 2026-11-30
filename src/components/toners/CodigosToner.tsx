@@ -59,14 +59,18 @@ export function CodigosToner({ acciones }: { acciones?: ReactNode }) {
         .lte("created_at", hasta)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return ((data ?? []) as UnidadMes[]).filter((u) => new Date(u.created_at).getTime() < new Date(hasta).getTime());
+      return ((data ?? []) as UnidadMes[]).filter(
+        (u) => new Date(u.created_at).getTime() < new Date(hasta).getTime(),
+      );
     },
   });
 
   const lotes = useMemo(() => {
     const m = new Map<string, UnidadMes[]>();
     for (const u of unidades) {
-      const k = u.lote_generacion_id || `${u.modelo_id}|${new Date(u.created_at).toISOString().slice(0, 16)}`;
+      const k =
+        u.lote_generacion_id ||
+        `${u.modelo_id}|${new Date(u.created_at).toISOString().slice(0, 16)}`;
       m.set(k, [...(m.get(k) ?? []), u]);
     }
     return [...m.entries()]
