@@ -1101,3 +1101,15 @@
     opacity: 0;
   }
 }
+
+/* Barras verticales que crecen desde la base, una después de la otra. */
+@utility crece-y {
+  transform-origin: bottom center;
+  animation: crece-y 0.5s var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+@keyframes crece-y {
+  from {
+    transform: scaleY(0);
+  }
+}
