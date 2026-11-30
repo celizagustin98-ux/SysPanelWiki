@@ -10,14 +10,14 @@ import { cn } from "@/lib/utils";
 import { leerQr } from "@/lib/qr";
 import { EscanerQR } from "./EscanerQR";
 
-export type ActivoLite = { id: string; codigo: string; descripcion: string | null; nombre: string; sector: string | null; rubro: string | null };
+export type ActivoLite = { id: string; codigo: string; descripcion: string | null; nombre: string; sector: string | null; rubro: string | null; toner_modelo_id?: string | null };
 
 export function useActivosLite() {
   return useQuery({
     queryKey: ["activos-lite"],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await api.from("inventario").select("id, codigo, descripcion, nombre, sector, rubro").order("codigo");
+      const { data, error } = await api.from("inventario").select("id, codigo, descripcion, nombre, sector, rubro, toner_modelo_id").order("codigo");
       if (error) throw error;
       return (data ?? []) as ActivoLite[];
     },

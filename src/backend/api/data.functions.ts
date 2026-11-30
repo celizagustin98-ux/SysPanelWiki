@@ -1501,7 +1501,7 @@ export const apiRpc = createServerFn({ method: "POST" })
         const cuando = (
           await client.query<{ f: string }>(`select coalesce($1::timestamptz, now()) f`, [fecha])
         ).rows[0].f;
-        // Tóner que entra: por su código (tiene que estar en el depósito) o, si no tiene etiqueta, por el modelo.
+        // Tóner que entra: se elige el modelo (de ahí sale el descuento) y el código, si tiene, tiene que ser de ese modelo y estar en el depósito.
         let modeloId = /^[0-9a-f-]{36}$/i.test(String(a._modelo_id ?? ""))
           ? String(a._modelo_id)
           : null;
@@ -1530,6 +1530,18 @@ export const apiRpc = createServerFn({ method: "POST" })
                 ? `El ${u.codigo} ya figura instalado${u.instalada_sector ? ` en ${u.instalada_sector}` : ""}${u.instalada_at ? ` desde el ${new Date(u.instalada_at).toLocaleDateString("es-AR")}` : ""}.`
                 : `El ${u.codigo} no está en el depósito (${u.estado}).`,
             );
+          if (modeloId && u.modelo_id !== modeloId) {
+            const nombres = (
+              await client.query<{ id: string; nombre: string }>(
+                `select id, nombre from toner_modelos where id = any($1::uuid[])`,
+                [[u.modelo_id, modeloId]],
+              )
+            ).rows;
+            const n = (id: string) => nombres.find((x) => x.id === id)?.nombre ?? "otro modelo";
+            throw new Error(
+              `El ${u.codigo} es un ${n(u.modelo_id)}, no un ${n(modeloId)}. Revisá el modelo o el código.`,
+            );
+          }
           unidadEntra = u;
           modeloId = u.modelo_id;
         }
@@ -1813,10 +1825,13 @@ export const apiRpc = createServerFn({ method: "POST" })
       );
       const sectores = await query(
         `select c.sector, count(*)::int cambios, round(avg(c.duracion_dias) filter (where c.duracion_dias > 0))::int duracion, max(c.fecha) ultimo,
-                (array_agg(m.nombre order by c.fecha desc))[1] modelo
+                (array_agg(m.nombre order by c.fecha desc))[1] modelo,
+                string_agg(distinct m.nombre, ', ') modelos,
+                count(distinct c.activo_id)::int impresoras,
+                count(*) filter (where c.fecha >= now() - interval '30 days')::int ult30
            from toner_cambios c join toner_modelos m on m.id = c.modelo_id
           where c.fecha >= now() - $1::int * interval '1 day' and ${filtro}
-          group by c.sector order by cambios desc, c.sector limit 30`,
+          group by c.sector order by cambios desc, c.sector limit 100`,
         args,
       );
       const impresoras = await query(
@@ -1870,6 +1885,12 @@ export const apiRpc = createServerFn({ method: "POST" })
           tecnicos: tecnicos.rows,
           semana: semana.rows,
           proximos: proximos.rows,
+          // Todos los sectores con cambios (sin filtros) para el selector de sector.
+          lista_sectores: (
+            await query<{ sector: string }>(
+              `select min(sector) sector from toner_cambios group by lower(sector) order by 1`,
+            )
+          ).rows.map((r) => r.sector),
         },
         error: null,
       };
