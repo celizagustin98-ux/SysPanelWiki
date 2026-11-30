@@ -967,7 +967,7 @@ async function handleAdjunto(req, res) {
       return true;
     }
     const row = await one(`select id, entidad, file_name, file_path, mime from adjuntos where id = $1`, [id]);
-    const modulo = row?.entidad === "ticket" ? "tareas" : row?.entidad === "actualizacion" ? "oficina" : "inventario";
+    const modulo = row?.entidad === "ticket" ? "tareas" : row?.entidad === "actualizacion" ? "oficina" : row?.entidad === "toner_pedido" ? "toners" : "inventario";
     if (row && !(await puedeEnModulo(session, modulo))) throw prohibido();
     if (!row) {
       sendJson(res, 404, { error: "Adjunto inexistente" });
