@@ -8,7 +8,6 @@ import {
   Download,
   Edit3,
   FileText,
-  ListChecks,
   PackageCheck,
   PackageMinus,
   PackagePlus,
@@ -46,12 +45,32 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AvisoPedidoSugerido, ConsumoToners } from "@/components/toners/ConsumoToners";
-import { PedidosToner, type ItemPedidoToner, type PedidoToner } from "@/components/toners/PedidosToner";
-import { FiltroChips, PieTabla, THEAD_CLASE, ThOrden, useOrden } from "@/components/tabla/Tabla";
+import {
+  PedidosToner,
+  type ItemPedidoToner,
+  type PedidoToner,
+} from "@/components/toners/PedidosToner";
+import { CambiosToner } from "@/components/toners/CambiosToner";
+import { CodigosToner } from "@/components/toners/CodigosToner";
+import { IngresarStock, SacarDeposito } from "@/components/toners/DepositoAcciones";
+
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { abrirPdfPedido } from "@/lib/toner-pedido-pdf";
@@ -64,11 +83,15 @@ export const Route = createFileRoute("/_app/toners")({
     void context.queryClient.prefetchQuery(consultaModelosToner);
   },
   ssr: false,
-  validateSearch: (s: Record<string, unknown>): { tab?: string } => (typeof s.tab === "string" ? { tab: s.tab } : {}),
+  validateSearch: (s: Record<string, unknown>): { tab?: string } =>
+    typeof s.tab === "string" ? { tab: s.tab } : {},
   head: () => ({
     meta: [
       { title: "Tóners · Nodara" },
-      { name: "description", content: "Inventario en tiempo real: ingreso, uso y pedidos al proveedor." },
+      {
+        name: "description",
+        content: "Inventario en tiempo real: ingreso, uso y pedidos al proveedor.",
+      },
     ],
   }),
   component: TonersPage,
@@ -98,20 +121,6 @@ type Movimiento = {
   toner_modelos: { nombre: string } | null;
 };
 
-type Unidad = {
-  id: string;
-  modelo_id: string;
-  codigo: string;
-  estado: string;
-  generado_por_nombre: string | null;
-  lote_generacion_id: string | null;
-  created_at: string;
-  usado_at?: string | null;
-  usado_sector?: string | null;
-  usado_por_nombre?: string | null;
-  toner_modelos: { nombre: string } | null;
-};
-
 type Pedido = PedidoToner;
 type PedidoItem = ItemPedidoToner;
 
@@ -126,18 +135,13 @@ const consultaModelosToner = queryOptions({
 });
 
 function TonersPage() {
-  const { profile, user, puedeEscribir } = useAuth();
+  const { profile, user, puedeEscribir, can } = useAuth();
   const canWrite = puedeEscribir("toners");
   const qc = useQueryClient();
   const { tab: tabUrl } = Route.useSearch();
-  const [tab, setTab] = useState(tabUrl ?? "deposito");
+  const [tab, setTab] = useState(tabUrl === "movimientos" ? "cambios" : (tabUrl ?? "deposito"));
   const [stockQuery, setStockQuery] = useState("");
   const [stockEstado, setStockEstado] = useState<"todos" | "ok" | "critico">("todos");
-  const [movQuery, setMovQuery] = useState("");
-  const [movTipo, setMovTipo] = useState("todos");
-  const [movModelo, setMovModelo] = useState("todos");
-  const [movPeriodo, setMovPeriodo] = useState("90");
-  const [codigoQuery, setCodigoQuery] = useState("");
   const [genOpen, setGenOpen] = useState(false);
   const [modeloSel, setModeloSel] = useState("");
   const [generados, setGenerados] = useState<string[]>([]);
@@ -145,26 +149,16 @@ function TonersPage() {
   const { data: modelos = [] } = useQuery({ ...consultaModelosToner });
 
   const { data: movimientos = [] } = useQuery({
-    queryKey: ["toner_movimientos", movPeriodo],
-    queryFn: async () => {
-      let consulta = api.from("toner_movimientos").select("*, toner_modelos(nombre)");
-      if (movPeriodo !== "todo") consulta = consulta.gte("created_at", new Date(Date.now() - Number(movPeriodo) * 86_400_000).toISOString());
-      const { data, error } = await consulta.order("created_at", { ascending: false }).limit(3000);
-      if (error) throw error;
-      return data as Movimiento[];
-    },
-  });
-
-  const { data: unidades = [] } = useQuery({
-    queryKey: ["toner_unidades"],
+    queryKey: ["toner_movimientos", "90"],
     queryFn: async () => {
       const { data, error } = await api
-        .from("toner_unidades")
+        .from("toner_movimientos")
         .select("*")
+        .gte("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString())
         .order("created_at", { ascending: false })
-        .limit(2000);
+        .limit(3000);
       if (error) throw error;
-      return data as Unidad[];
+      return data as Movimiento[];
     },
   });
 
@@ -184,7 +178,9 @@ function TonersPage() {
   const { data: pedidoItems = [] } = useQuery({
     queryKey: ["toner_pedido_items"],
     queryFn: async () => {
-      const { data, error } = await api.from("toner_pedido_items").select("*, toner_modelos(nombre)");
+      const { data, error } = await api
+        .from("toner_pedido_items")
+        .select("*, toner_modelos(nombre)");
       if (error) throw error;
       return data as PedidoItem[];
     },
@@ -218,7 +214,9 @@ function TonersPage() {
   const criticos = modelos.filter((m) => m.stock <= m.stock_minimo);
   const pedidosAbiertos = pedidos.filter((p) => p.estado === "borrador" || p.estado === "enviado");
   const modeloIdsPendientes = new Set(
-    pedidoItems.filter((i) => pedidosAbiertos.some((p) => p.id === i.pedido_id)).map((i) => i.modelo_id),
+    pedidoItems
+      .filter((i) => pedidosAbiertos.some((p) => p.id === i.pedido_id))
+      .map((i) => i.modelo_id),
   );
   const totalUnidades = modelos.reduce((s, m) => s + m.stock, 0);
   const responsableDefault = profile?.full_name || user?.email || "";
@@ -236,43 +234,6 @@ function TonersPage() {
       return coincide && estadoOk;
     });
   }, [modelos, stockEstado, stockQuery]);
-
-  const movimientosFiltrados = useMemo(() => {
-    const q = movQuery.trim().toLowerCase();
-    return movimientos.filter(
-      (m) =>
-        (movTipo === "todos" || movimientoLabel(m.tipo) === movTipo) &&
-        (movModelo === "todos" || m.modelo_id === movModelo) &&
-        (!q ||
-          [m.tipo, m.sector, m.responsable, m.notas, m.toner_modelos?.nombre, m.toner_entra, m.toner_sale]
-            .filter(Boolean)
-            .some((v) => String(v).toLowerCase().includes(q))),
-    );
-  }, [movimientos, movQuery, movTipo, movModelo]);
-
-  const movTipos = useMemo(() => {
-    const c = new Map<string, number>();
-    movimientos.forEach((m) => c.set(movimientoLabel(m.tipo), (c.get(movimientoLabel(m.tipo)) ?? 0) + 1));
-    return [...c.entries()];
-  }, [movimientos]);
-
-  const { ordenadas: movOrdenados, orden: movOrden, alternar: movAlternar } = useOrden(movimientosFiltrados, {
-    fecha: (m) => m.created_at,
-    tipo: (m) => movimientoLabel(m.tipo),
-    modelo: (m) => m.toner_modelos?.nombre,
-    cantidad: (m) => Number(m.cantidad),
-    sector: (m) => m.sector,
-    responsable: (m) => m.responsable,
-  });
-
-  const lotesCodigos = useMemo(() => agruparCodigosGenerados(unidades), [unidades]);
-  const lotesFiltrados = useMemo(() => {
-    const q = codigoQuery.trim().toLowerCase();
-    if (!q) return lotesCodigos;
-    return lotesCodigos.filter((lote) =>
-      [lote.codigoGenerado, lote.modelo, lote.generadoPor].some((v) => v.toLowerCase().includes(q)),
-    );
-  }, [codigoQuery, lotesCodigos]);
 
   const ultimoPorModelo = useMemo(() => {
     const map = new Map<string, Movimiento>();
@@ -306,40 +267,32 @@ function TonersPage() {
     }
   };
 
-
   return (
     <div>
-      <PageHeader title="Tóners" description="Depósito en tiempo real: stock, movimientos y pedidos al proveedor." />
+      <PageHeader
+        title="Tóners"
+        description="Depósito en tiempo real: stock, movimientos y pedidos al proveedor."
+      />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3 stagger">
         <Kpi label="Modelos" value={modelos.length} icon={<Boxes className="size-4" />} />
-        <Kpi label="Unidades en depósito" value={totalUnidades} icon={<PackageCheck className="size-4" />} />
-        <Kpi label="Stock crítico" value={criticos.length} icon={<AlertTriangle className="size-4" />} danger />
+        <Kpi
+          label="Unidades en depósito"
+          value={totalUnidades}
+          icon={<PackageCheck className="size-4" />}
+        />
+        <Kpi
+          label="Stock crítico"
+          value={criticos.length}
+          icon={<AlertTriangle className="size-4" />}
+          danger
+        />
       </div>
-
-      {criticos.length > 0 && (
-        <Card className="panel mb-4 border-destructive/40">
-          <CardContent className="flex flex-wrap items-center gap-2 p-3">
-            <AlertTriangle className="size-4 text-destructive" />
-            <span className="text-sm font-medium text-destructive">Críticos (hasta recibir pedido):</span>
-            {criticos.map((m) => (
-              <Badge key={m.id} variant="destructive">
-                {m.nombre} · {m.stock}/{m.stock_minimo}
-              </Badge>
-            ))}
-            {canWrite && (
-              <Button size="sm" className="ml-auto" variant="secondary" onClick={() => setTab("pedidos")}>
-                <ShoppingCart className="size-4" /> Ir a Pedidos
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      )}
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex h-auto flex-wrap gap-1">
           <TabsTrigger value="deposito">Depósito</TabsTrigger>
-          <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
+          <TabsTrigger value="cambios">Cambios de tóner</TabsTrigger>
           <TabsTrigger value="pedidos" className="gap-1.5">
             Pedidos
             {criticos.length > 0 && (
@@ -353,27 +306,91 @@ function TonersPage() {
         </TabsList>
 
         <TabsContent value="consumo" className="mt-4">
-          <ConsumoToners canWrite={!!canWrite} userId={user?.id} userName={profile?.full_name} onPedido={() => setTab("pedidos")} />
+          <ConsumoToners
+            canWrite={!!canWrite}
+            userId={user?.id}
+            userName={profile?.full_name}
+            onPedido={() => setTab("pedidos")}
+          />
         </TabsContent>
 
         <TabsContent value="deposito" className="mt-4 space-y-3">
-          <AvisoPedidoSugerido canWrite={!!canWrite} userId={user?.id} userName={profile?.full_name} onPedido={() => setTab("pedidos")} />
+          {criticos.length > 0 && (
+            <Card className="panel border-destructive/40">
+              <CardContent className="flex flex-wrap items-center gap-2 p-3">
+                <AlertTriangle className="size-4 text-destructive" />
+                <span className="text-sm font-medium text-destructive">
+                  Críticos (hasta recibir pedido):
+                </span>
+                {criticos.map((m) => (
+                  <Badge key={m.id} variant="destructive">
+                    {m.nombre} · {m.stock}/{m.stock_minimo}
+                  </Badge>
+                ))}
+                {canWrite && (
+                  <Button
+                    size="sm"
+                    className="ml-auto"
+                    variant="secondary"
+                    onClick={() => setTab("pedidos")}
+                  >
+                    <ShoppingCart className="size-4" /> Ir a Pedidos
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
+          <AvisoPedidoSugerido
+            canWrite={!!canWrite}
+            userId={user?.id}
+            userName={profile?.full_name}
+            onPedido={() => setTab("pedidos")}
+          />
           <Card className="panel overflow-hidden">
             <CardHeader className="border-b border-border/70 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base">Stock del depósito</CardTitle>
-                  <p className="mt-0.5 text-sm text-muted-foreground">Ingreso suma. Uso descuenta. Crítico hasta recibir pedido.</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Ingresar suma al depósito. Los cambios en impresoras descuentan solos; «Sacar»
+                    es para otras salidas.
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {canWrite && (
                     <>
-                      <IngresoDialog modelos={modelos} responsableDefault={responsableDefault} onDone={refresh} />
-                      <UsoDialog modelos={modelos} responsableDefault={responsableDefault} onDone={refresh} />
+                      <IngresarStock
+                        modelos={modelos}
+                        responsable={responsableDefault}
+                        onDone={refresh}
+                      />
+                      <SacarDeposito
+                        modelos={modelos}
+                        responsable={responsableDefault}
+                        onDone={refresh}
+                      />
                       <ModeloDialog onDone={refresh} />
                     </>
                   )}
-                  <Button type="button" variant="outline" size="sm" onClick={() => exportCsv("deposito-toners.csv", ["Modelo", "Marca", "Prefijo", "Stock", "Minimo", "Estado"], modelosFiltrados.map((m) => [m.nombre, m.marca ?? "", m.prefijo, m.stock, m.stock_minimo, m.stock <= m.stock_minimo ? "Critico" : "OK"]))}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      exportCsv(
+                        "deposito-toners.csv",
+                        ["Modelo", "Marca", "Prefijo", "Stock", "Minimo", "Estado"],
+                        modelosFiltrados.map((m) => [
+                          m.nombre,
+                          m.marca ?? "",
+                          m.prefijo,
+                          m.stock,
+                          m.stock_minimo,
+                          m.stock <= m.stock_minimo ? "Critico" : "OK",
+                        ]),
+                      )
+                    }
+                  >
                     <Download className="size-4" /> Exportar
                   </Button>
                 </div>
@@ -383,10 +400,20 @@ function TonersPage() {
               <div className="flex flex-col gap-2 sm:flex-row">
                 <div className="relative flex-1 sm:max-w-sm">
                   <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input className="pl-9" value={stockQuery} onChange={(e) => setStockQuery(e.target.value)} placeholder="Buscar modelo, marca, prefijo…" />
+                  <Input
+                    className="pl-9"
+                    value={stockQuery}
+                    onChange={(e) => setStockQuery(e.target.value)}
+                    placeholder="Buscar modelo, marca, prefijo…"
+                  />
                 </div>
-                <Select value={stockEstado} onValueChange={(v) => setStockEstado(v as typeof stockEstado)}>
-                  <SelectTrigger className="w-full sm:w-40"><SelectValue /></SelectTrigger>
+                <Select
+                  value={stockEstado}
+                  onValueChange={(v) => setStockEstado(v as typeof stockEstado)}
+                >
+                  <SelectTrigger className="w-full sm:w-40">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="todos">Todos</SelectItem>
                     <SelectItem value="ok">Stock OK</SelectItem>
@@ -413,42 +440,96 @@ function TonersPage() {
                         <TableRow key={m.id}>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <div className={cn("grid size-8 place-items-center rounded-md", bajo ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>
-                                {bajo ? <PackageX className="size-4" /> : <PackageCheck className="size-4" />}
+                              <div
+                                className={cn(
+                                  "grid size-8 place-items-center rounded-md",
+                                  bajo
+                                    ? "bg-destructive/10 text-destructive"
+                                    : "bg-primary/10 text-primary",
+                                )}
+                              >
+                                {bajo ? (
+                                  <PackageX className="size-4" />
+                                ) : (
+                                  <PackageCheck className="size-4" />
+                                )}
                               </div>
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">{m.nombre}</p>
-                                <p className="truncate text-xs text-muted-foreground">{m.marca || "—"} · <span className="font-mono">{m.prefijo}</span></p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {m.marca || "—"} · <span className="font-mono">{m.prefijo}</span>
+                                </p>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell className="min-w-44">
                             <div className="flex items-center gap-2">
                               <span className="num text-lg font-semibold">{m.stock}</span>
-                              <Badge variant={bajo ? "crit" : m.stock <= m.stock_minimo * 2 ? "warn" : "ok"}>
+                              <Badge
+                                variant={
+                                  bajo ? "crit" : m.stock <= m.stock_minimo * 2 ? "warn" : "ok"
+                                }
+                              >
                                 {bajo ? "Crítico" : m.stock <= m.stock_minimo * 2 ? "Bajo" : "OK"}
                               </Badge>
                             </div>
                             <div
                               className="meter mt-1.5 w-32"
-                              style={{ ["--meter" as string]: bajo ? "var(--crit)" : m.stock <= m.stock_minimo * 2 ? "var(--warn)" : "var(--ok)" }}
+                              style={{
+                                ["--meter" as string]: bajo
+                                  ? "var(--crit)"
+                                  : m.stock <= m.stock_minimo * 2
+                                    ? "var(--warn)"
+                                    : "var(--ok)",
+                              }}
                               title={`${m.stock} de ${Math.max(m.stock_minimo * 3, 1)} recomendadas`}
                             >
-                              <span style={{ width: `${Math.min(100, (m.stock / Math.max(m.stock_minimo * 3, 1)) * 100)}%` }} />
+                              <span
+                                style={{
+                                  width: `${Math.min(100, (m.stock / Math.max(m.stock_minimo * 3, 1)) * 100)}%`,
+                                }}
+                              />
                             </div>
                             {modeloIdsPendientes.has(m.id) && (
-                              <Badge variant="outline" className="ml-1 border-warn/50 text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]">En pedido</Badge>
+                              <Badge
+                                variant="outline"
+                                className="ml-1 border-warn/50 text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]"
+                              >
+                                En pedido
+                              </Badge>
                             )}
                           </TableCell>
                           <TableCell className="font-mono tabular-nums">{m.stock_minimo}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">
-                            {ultimo ? `${movimientoLabel(ultimo.tipo)} · ${new Date(ultimo.created_at).toLocaleDateString("es-AR")}` : "—"}
+                            {ultimo
+                              ? `${movimientoLabel(ultimo.tipo)} · ${new Date(ultimo.created_at).toLocaleDateString("es-AR")}`
+                              : "—"}
                           </TableCell>
                           {canWrite && (
                             <TableCell className="text-right">
                               <div className="flex flex-wrap justify-end gap-1">
-                                <IngresoDialog modelos={modelos} modeloFijo={m} responsableDefault={responsableDefault} onDone={refresh} trigger={<Button size="sm" variant="secondary" className="h-8"><PackagePlus className="size-3.5" /> Ingresar</Button>} />
-                                <UsoDialog modelos={modelos} modeloFijo={m} responsableDefault={responsableDefault} onDone={refresh} trigger={<Button size="sm" variant="outline" className="h-8"><PackageMinus className="size-3.5" /> Usar</Button>} />
+                                <IngresarStock
+                                  modelos={modelos}
+                                  modeloFijo={m}
+                                  responsable={responsableDefault}
+                                  onDone={refresh}
+                                  trigger={
+                                    <Button size="sm" variant="secondary" className="h-8">
+                                      <PackagePlus className="size-3.5" /> Ingresar
+                                    </Button>
+                                  }
+                                />
+                                <SacarDeposito
+                                  modelos={modelos}
+                                  modeloFijo={m}
+                                  responsable={responsableDefault}
+                                  onDone={refresh}
+                                  trigger={
+                                    <Button size="sm" variant="outline" className="h-8">
+                                      <PackageMinus className="size-3.5" /> Sacar
+                                    </Button>
+                                  }
+                                />
                                 <ModeloDialog modelo={m} onDone={refresh} />
                                 <EliminarModeloDialog modelo={m} onDone={refresh} />
                               </div>
@@ -458,7 +539,14 @@ function TonersPage() {
                       );
                     })}
                     {modelosFiltrados.length === 0 && (
-                      <TableRow><TableCell colSpan={canWrite ? 5 : 4} className="py-12 text-center text-sm text-muted-foreground">No hay modelos.</TableCell></TableRow>
+                      <TableRow>
+                        <TableCell
+                          colSpan={canWrite ? 5 : 4}
+                          className="py-12 text-center text-sm text-muted-foreground"
+                        >
+                          No hay modelos.
+                        </TableCell>
+                      </TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -467,102 +555,48 @@ function TonersPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="movimientos" className="mt-4">
-          <Card className="panel">
-            <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-              <CardTitle className="flex items-center gap-2 text-base"><ListChecks className="size-4 text-primary" /> Kardex de movimientos</CardTitle>
-              <Button type="button" variant="outline" size="sm" onClick={() => exportCsv("movimientos-toner.csv", ["Fecha", "Tipo", "Modelo", "Cant", "Sector", "Responsable", "Notas"], movimientosFiltrados.map((m) => [new Date(m.created_at).toLocaleString("es-AR"), m.tipo, m.toner_modelos?.nombre ?? "", m.cantidad, m.sector ?? "", m.responsable ?? "", m.notas ?? ""])) }>
-                <Download className="size-4" /> Exportar
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
-                <div className="relative max-w-xs flex-1">
-                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input className="pl-9" value={movQuery} onChange={(e) => setMovQuery(e.target.value)} placeholder="Sector, responsable, código…" />
-                </div>
-                <FiltroChips
-                  valor={movTipo}
-                  onChange={setMovTipo}
-                  opciones={[{ valor: "todos", label: "Todos", n: movimientos.length }, ...movTipos.map(([t, n]) => ({ valor: t, label: t, n }))]}
-                />
-                <div className="flex gap-2 xl:ml-auto">
-                  <Select value={movModelo} onValueChange={setMovModelo}>
-                    <SelectTrigger className="h-8 w-[180px]"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="todos">Todos los modelos</SelectItem>
-                      {modelos.map((m) => <SelectItem key={m.id} value={m.id}>{m.nombre}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Select value={movPeriodo} onValueChange={setMovPeriodo}>
-                    <SelectTrigger className="h-8 w-[150px]"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="30">Últimos 30 días</SelectItem>
-                      <SelectItem value="90">Últimos 3 meses</SelectItem>
-                      <SelectItem value="365">Último año</SelectItem>
-                      <SelectItem value="todo">Todo el historial</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="overflow-hidden rounded-xl border border-border">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className={THEAD_CLASE}>
-                      <ThOrden campo="fecha" orden={movOrden} onOrden={movAlternar} className="pl-4">Fecha</ThOrden>
-                      <ThOrden campo="tipo" orden={movOrden} onOrden={movAlternar}>Tipo</ThOrden>
-                      <ThOrden campo="modelo" orden={movOrden} onOrden={movAlternar}>Modelo</ThOrden>
-                      <ThOrden campo="cantidad" orden={movOrden} onOrden={movAlternar} alinear="right">Cant.</ThOrden>
-                      <ThOrden campo="sector" orden={movOrden} onOrden={movAlternar}>Sector</ThOrden>
-                      <ThOrden campo="responsable" orden={movOrden} onOrden={movAlternar} className="hidden lg:table-cell">Responsable</ThOrden>
-                      <th className="hidden px-3 py-2.5 font-medium xl:table-cell">Detalle</th>
-                    </tr>
-                  </thead>
-                  <TableBody>
-                    {movOrdenados.map((m) => (
-                      <TableRow key={m.id}>
-                        <TableCell className="whitespace-nowrap pl-4 text-xs">{new Date(m.created_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</TableCell>
-                        <TableCell><Badge variant={tipoBadgeVariant(m.tipo)}>{movimientoLabel(m.tipo)}</Badge></TableCell>
-                        <TableCell>{m.toner_modelos?.nombre ?? "—"}</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">{m.cantidad}</TableCell>
-                        <TableCell>{m.sector || "—"}</TableCell>
-                        <TableCell className="hidden lg:table-cell">{m.responsable || "—"}</TableCell>
-                        <TableCell className="hidden max-w-[240px] truncate text-xs text-muted-foreground xl:table-cell">{[m.toner_entra && `entra ${m.toner_entra}`, m.toner_sale && `sale ${m.toner_sale}`, m.notas].filter(Boolean).join(" · ") || "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                    {movOrdenados.length === 0 && (
-                      <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">Sin movimientos para este filtro.</TableCell></TableRow>
-                    )}
-                  </TableBody>
-                </table>
-              </div>
-              <PieTabla mostrando={movOrdenados.length} total={movimientos.length}>
-                <span>
-                  Ingresaron {movimientosFiltrados.filter((m) => movimientoLabel(m.tipo) === "Ingreso").reduce((s, m) => s + Number(m.cantidad || 0), 0)} · Usados {movimientosFiltrados.filter((m) => movimientoLabel(m.tipo) === "Uso").reduce((s, m) => s + Number(m.cantidad || 0), 0)}
-                </span>
-              </PieTabla>
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="cambios" className="mt-4">
+          <CambiosToner
+            modelos={modelos}
+            canWrite={!!canWrite}
+            canDelete={can("toners", "delete")}
+            onRefresh={refresh}
+          />
         </TabsContent>
 
         <TabsContent value="pedidos" className="mt-4 space-y-4">
           <Card className="panel">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base"><ShoppingCart className="size-4 text-primary" /> Pedidos al proveedor</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Seguimiento de cada pedido: envío, confirmación, recepciones parciales e historial.</p>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShoppingCart className="size-4 text-primary" /> Pedidos al proveedor
+                </CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Seguimiento de cada pedido: envío, confirmación, recepciones parciales e
+                  historial.
+                </p>
               </div>
-              {canWrite && <PedidoDialog modelos={modelos} criticos={criticos} userId={user?.id} userName={profile?.full_name} onDone={refresh} />}
+              {canWrite && (
+                <PedidoDialog
+                  modelos={modelos}
+                  criticos={criticos}
+                  userId={user?.id}
+                  userName={profile?.full_name}
+                  onDone={refresh}
+                />
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
               {criticos.length > 0 && (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-destructive">Stock crítico ({criticos.length})</p>
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-destructive">
+                    Stock crítico ({criticos.length})
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {criticos.map((m) => (
-                      <Badge key={m.id} variant="outline" className="font-normal">{m.nombre}: {m.stock}/{m.stock_minimo}</Badge>
+                      <Badge key={m.id} variant="outline" className="font-normal">
+                        {m.nombre}: {m.stock}/{m.stock_minimo}
+                      </Badge>
                     ))}
                   </div>
                 </div>
@@ -581,321 +615,67 @@ function TonersPage() {
         </TabsContent>
 
         <TabsContent value="codigos" className="mt-4">
-          <Card className="panel">
-            <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-              <CardTitle className="text-base">Códigos de etiqueta</CardTitle>
-              {canWrite && <Button onClick={() => setGenOpen(true)}><Wand2 className="size-4" /> Generar códigos</Button>}
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="relative max-w-sm">
-                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input className="pl-9" value={codigoQuery} onChange={(e) => setCodigoQuery(e.target.value)} placeholder="Buscar lote o código (ej. HP58 012)…" />
-              </div>
-              <CodigoEncontrado unidades={unidades} modelos={modelos} query={codigoQuery} />
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Códigos</TableHead><TableHead>Modelo</TableHead><TableHead>Cant.</TableHead><TableHead>Usados</TableHead><TableHead>Generado por</TableHead><TableHead>Fecha</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {lotesFiltrados.map((lote) => (
-                      <TableRow key={lote.id}>
-                        <TableCell className="font-mono text-sm font-semibold">{lote.codigoGenerado}</TableCell>
-                        <TableCell>{lote.modelo}</TableCell>
-                        <TableCell><Badge variant="secondary">{lote.cantidad}</Badge></TableCell>
-                        <TableCell className="min-w-32">
-                          <div className="flex items-center gap-2">
-                            <div className="meter w-16" style={{ ["--meter" as string]: lote.usados === lote.cantidad ? "var(--muted-foreground)" : "var(--ok)" }}>
-                              <span style={{ width: `${(lote.usados / Math.max(1, lote.cantidad)) * 100}%` }} />
-                            </div>
-                            <span className="num text-xs text-muted-foreground">{lote.usados}/{lote.cantidad}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>{lote.generadoPor}</TableCell>
-                        <TableCell className="text-xs">{lote.fechaGenerado}</TableCell>
-                      </TableRow>
-                    ))}
-                    {lotesFiltrados.length === 0 && (
-                      <TableRow><TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">Sin lotes.</TableCell></TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-          <GenerarCodigosDialog open={genOpen} setOpen={setGenOpen} modelos={modelos} modeloSel={modeloSel} setModeloSel={setModeloSel} generados={generados} setGenerados={setGenerados} generar={generar} />
+          <CodigosToner
+            acciones={
+              canWrite && (
+                <Button size="sm" className="h-8" onClick={() => setGenOpen(true)}>
+                  <Wand2 className="size-4" /> Generar códigos
+                </Button>
+              )
+            }
+          />
+          <GenerarCodigosDialog
+            open={genOpen}
+            setOpen={setGenOpen}
+            modelos={modelos}
+            modeloSel={modeloSel}
+            setModeloSel={setModeloSel}
+            generados={generados}
+            setGenerados={setGenerados}
+            generar={generar}
+          />
         </TabsContent>
       </Tabs>
     </div>
   );
 }
 
-function Kpi({ label, value, icon, danger }: { label: string; value: number; icon: ReactNode; danger?: boolean }) {
-  return <StatTile label={label} value={value} icon={icon} tone={danger ? (value > 0 ? "crit" : "ok") : "neutral"} />;
-}
-
-function IngresoDialog({ modelos, modeloFijo, responsableDefault, onDone, trigger }: { modelos: Modelo[]; modeloFijo?: Modelo; responsableDefault: string; onDone: () => void; trigger?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [modeloId, setModeloId] = useState(modeloFijo?.id ?? "");
+function Kpi({
+  label,
+  value,
+  icon,
+  danger,
+}: {
+  label: string;
+  value: number;
+  icon: ReactNode;
+  danger?: boolean;
+}) {
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o && modeloFijo) setModeloId(modeloFijo.id); }}>
-      <DialogTrigger asChild>{trigger ?? <Button size="sm"><PackagePlus className="size-4" /> Ingresar stock</Button>}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Ingresar stock</DialogTitle>
-          <DialogDescription>Sumá unidades al depósito.</DialogDescription>
-        </DialogHeader>
-        <form className="grid gap-3" onSubmit={async (e) => {
-          e.preventDefault();
-          if (saving) return;
-          const fd = new FormData(e.currentTarget);
-          const mid = modeloFijo?.id || modeloId;
-          if (!mid) return toast.error("Elegí un modelo");
-          const cantidad = Number(fd.get("cantidad") || 1);
-          if (!Number.isFinite(cantidad) || cantidad < 1) return toast.error("Cantidad inválida");
-          setSaving(true);
-          const { error } = await api.from("toner_movimientos").insert({ modelo_id: mid, tipo: "ingreso", cantidad, responsable: String(fd.get("responsable") || responsableDefault), notas: String(fd.get("notas") || "") });
-          setSaving(false);
-          if (error) return toast.error(error.message);
-          toast.success(`+${cantidad} al depósito`);
-          setOpen(false);
-          onDone();
-        }}>
-          {!modeloFijo && (
-            <div className="space-y-1.5">
-              <Label>Modelo</Label>
-              <Select value={modeloId} onValueChange={setModeloId}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                <SelectContent>{modelos.map((m) => <SelectItem key={m.id} value={m.id}>{m.nombre} (stock {m.stock})</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          )}
-          {modeloFijo && <p className="text-sm font-medium">{modeloFijo.nombre}</p>}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label>Cantidad</Label><Input type="number" name="cantidad" min={1} defaultValue={1} /></div>
-            <div className="space-y-1.5"><Label>Responsable</Label><Input name="responsable" defaultValue={responsableDefault} /></div>
-          </div>
-          <div className="space-y-1.5"><Label>Notas / remito</Label><Input name="notas" placeholder="Nº remito…" /></div>
-          <DialogFooter><Button type="submit" disabled={saving}>{saving ? "Guardando…" : "Ingresar"}</Button></DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function UsoDialog({ modelos, modeloFijo, responsableDefault, onDone, trigger }: { modelos: Modelo[]; modeloFijo?: Modelo; responsableDefault: string; onDone: () => void; trigger?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [modeloId, setModeloId] = useState(modeloFijo?.id ?? "");
-  const [elegidos, setElegidos] = useState<string[]>([]);
-  const [scan, setScan] = useState("");
-  const modelo = modeloFijo || modelos.find((m) => m.id === modeloId);
-  const mid = modeloFijo?.id || modeloId;
-
-  const { data: disponibles = [], isLoading: cargandoCodigos } = useQuery({
-    queryKey: ["toner_unidades", "disponibles", mid],
-    enabled: open && !!mid,
-    queryFn: async () => {
-      const { data, error } = await api
-        .from("toner_unidades")
-        .select("id, codigo, created_at")
-        .eq("modelo_id", mid)
-        .eq("estado", "en_stock")
-        .order("codigo");
-      if (error) throw error;
-      return ((data ?? []) as { id: string; codigo: string }[]).sort((a, b) => a.codigo.localeCompare(b.codigo, "es", { numeric: true }));
-    },
-  });
-
-  const porCodigo = useMemo(() => new Map(disponibles.map((u) => [u.codigo.replace(/\s+/g, "").toUpperCase(), u])), [disponibles]);
-  const toggle = (id: string) => setElegidos((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-
-  const agregarEscaneado = () => {
-    const key = scan.replace(/\s+/g, "").toUpperCase();
-    if (!key) return;
-    const u = porCodigo.get(key);
-    if (!u) return toast.error(`"${scan}" no está disponible en el depósito de este modelo`);
-    if (!elegidos.includes(u.id)) setElegidos((prev) => [...prev, u.id]);
-    setScan("");
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        setElegidos([]);
-        setScan("");
-        if (o && modeloFijo) setModeloId(modeloFijo.id);
-      }}
-    >
-      <DialogTrigger asChild>{trigger ?? <Button size="sm" variant="secondary"><PackageMinus className="size-4" /> Usar / reponer</Button>}</DialogTrigger>
-      <DialogContent className="max-h-[calc(var(--av)*0.92)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Usar tóner del depósito</DialogTitle>
-          <DialogDescription>Elegí el código pegado en cada tóner que instalás: queda registrado dónde y cuándo se usó.</DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-3.5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (saving) return;
-            const fd = new FormData(e.currentTarget);
-            if (!mid) return toast.error("Elegí un modelo");
-            const cantidad = elegidos.length || Number(fd.get("cantidad") || 1);
-            const stock = modelo?.stock ?? 0;
-            if (!Number.isFinite(cantidad) || cantidad < 1) return toast.error("Cantidad inválida");
-            if (cantidad > stock) return toast.error("No hay stock suficiente");
-            const sector = String(fd.get("sector") || "").trim();
-            if (!sector) return toast.error("Indicá el sector");
-            const responsable = String(fd.get("responsable") || responsableDefault);
-            const codigos = disponibles.filter((u) => elegidos.includes(u.id));
-            setSaving(true);
-            const { data, error } = await api.from("toner_movimientos").insert({
-              modelo_id: mid,
-              tipo: "uso",
-              cantidad,
-              sector,
-              responsable,
-              toner_entra: codigos.map((u) => u.codigo).join(", ") || null,
-              toner_sale: String(fd.get("toner_sale") || "").trim() || null,
-              notas: String(fd.get("notas") || ""),
-            });
-            if (error) {
-              setSaving(false);
-              return toast.error(error.message);
-            }
-            const mov = (Array.isArray(data) ? data[0] : data) as { id?: string } | null;
-            let fallidos = 0;
-            for (const u of codigos) {
-              const r = (await api
-                .from("toner_unidades")
-                .update({ estado: "usado", usado_at: new Date().toISOString(), usado_sector: sector, usado_por_nombre: responsable, movimiento_id: mov?.id ?? null })
-                .eq("id", u.id)
-                .eq("estado", "en_stock")) as { count?: number; error: Error | null };
-              if (r.error || !r.count) fallidos++;
-            }
-            setSaving(false);
-            if (fallidos) toast.warning(`${fallidos} código(s) ya figuraban como usados`);
-            toast.success(codigos.length ? `${codigos.map((u) => u.codigo).join(", ")} instalado en ${sector}` : `-${cantidad} del depósito`);
-            setOpen(false);
-            onDone();
-          }}
-        >
-          {!modeloFijo && (
-            <div className="space-y-1.5">
-              <Label>Modelo</Label>
-              <Select value={modeloId} onValueChange={(v) => { setModeloId(v); setElegidos([]); }}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                <SelectContent>{modelos.map((m) => <SelectItem key={m.id} value={m.id}>{m.nombre} (disp. {m.stock})</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          )}
-          {modeloFijo && (
-            <p className="text-sm">
-              <span className="font-medium">{modeloFijo.nombre}</span>
-              <span className="text-muted-foreground"> · disponibles {modeloFijo.stock}</span>
-            </p>
-          )}
-
-          {mid && (
-            <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
-              <div className="flex items-center justify-between">
-                <Label>Códigos a instalar</Label>
-                <span className="num text-xs text-muted-foreground">{elegidos.length} elegido(s) · {disponibles.length} en depósito</span>
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  value={scan}
-                  onChange={(e) => setScan(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      agregarEscaneado();
-                    }
-                  }}
-                  placeholder="Escribí o escaneá el código y Enter"
-                  className="h-9 font-mono"
-                />
-                <Button type="button" variant="outline" className="h-9" onClick={agregarEscaneado}>Agregar</Button>
-              </div>
-              {cargandoCodigos ? (
-                <div className="skeleton h-16" />
-              ) : disponibles.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No hay códigos generados en depósito para este modelo. Podés registrar el uso igual indicando la cantidad.</p>
-              ) : (
-                <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-                  {disponibles.map((u) => {
-                    const on = elegidos.includes(u.id);
-                    return (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => toggle(u.id)}
-                        className={cn(
-                          "rounded-md border px-2 py-1 font-mono text-xs transition-colors",
-                          on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50",
-                        )}
-                      >
-                        {u.codigo}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            {elegidos.length === 0 && (
-              <div className="space-y-1.5"><Label>Cantidad</Label><Input type="number" name="cantidad" min={1} defaultValue={1} /></div>
-            )}
-            <div className={cn("space-y-1.5", elegidos.length > 0 && "col-span-2")}><Label>Sector</Label><Input name="sector" required placeholder="Ej. Guardia" /></div>
-            <div className="col-span-2 space-y-1.5"><Label>Código del tóner retirado (opcional)</Label><Input name="toner_sale" className="font-mono" placeholder="Si tenía código" /></div>
-            <div className="col-span-2 space-y-1.5"><Label>Responsable</Label><Input name="responsable" defaultValue={responsableDefault} /></div>
-            <div className="col-span-2 space-y-1.5"><Label>Notas</Label><Input name="notas" /></div>
-          </div>
-          <DialogFooter>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Registrando…" : elegidos.length ? `Instalar ${elegidos.length} tóner(es)` : "Descontar del depósito"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <StatTile
+      label={label}
+      value={value}
+      icon={icon}
+      tone={danger ? (value > 0 ? "crit" : "ok") : "neutral"}
+    />
   );
 }
 
 /** Resultado de buscar un código puntual: en qué estado está y dónde se usó. */
-function CodigoEncontrado({ unidades, modelos, query }: { unidades: Unidad[]; modelos: Modelo[]; query: string }) {
-  const key = query.replace(/\s+/g, "").toUpperCase();
-  if (key.length < 4) return null;
-  const u = unidades.find((x) => x.codigo.replace(/\s+/g, "").toUpperCase() === key);
-  if (!u) return null;
-  const modelo = modelos.find((m) => m.id === u.modelo_id)?.nombre ?? "—";
-  const usado = u.estado === "usado";
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3 rise-in">
-      <span className="num text-base font-semibold">{u.codigo}</span>
-      <span className="text-sm text-muted-foreground">{modelo}</span>
-      <Badge variant={usado ? "info" : "ok"}>{usado ? "Usado" : "En depósito"}</Badge>
-      {usado ? (
-        <span className="text-sm">
-          Instalado en <strong>{u.usado_sector || "—"}</strong>
-          {u.usado_at ? ` el ${new Date(u.usado_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}` : ""}
-          {u.usado_por_nombre ? ` por ${u.usado_por_nombre}` : ""}
-        </span>
-      ) : (
-        <span className="text-sm text-muted-foreground">Generado el {new Date(u.created_at).toLocaleDateString("es-AR")}</span>
-      )}
-    </div>
-  );
-}
 
-function PedidoDialog({ modelos, criticos, userId, userName, onDone }: { modelos: Modelo[]; criticos: Modelo[]; userId?: string; userName?: string | null; onDone: () => void }) {
+function PedidoDialog({
+  modelos,
+  criticos,
+  userId,
+  userName,
+  onDone,
+}: {
+  modelos: Modelo[];
+  criticos: Modelo[];
+  userId?: string;
+  userName?: string | null;
+  onDone: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [proveedor, setProveedor] = useState("");
@@ -924,15 +704,27 @@ function PedidoDialog({ modelos, criticos, userId, userName, onDone }: { modelos
       return a.nombre.localeCompare(b.nombre, "es");
     });
     if (!q) return list;
-    return list.filter((m) => m.nombre.toLowerCase().includes(q) || (m.marca ?? "").toLowerCase().includes(q) || m.prefijo.toLowerCase().includes(q));
+    return list.filter(
+      (m) =>
+        m.nombre.toLowerCase().includes(q) ||
+        (m.marca ?? "").toLowerCase().includes(q) ||
+        m.prefijo.toLowerCase().includes(q),
+    );
   }, [modelos, filtro]);
 
-  const seleccionados = modelos.filter((m) => selected.has(m.id)).map((m) => ({ modelo: m, cantidad: Number(cantidades[m.id] || 0) })).filter((x) => x.cantidad > 0);
+  const seleccionados = modelos
+    .filter((m) => selected.has(m.id))
+    .map((m) => ({ modelo: m, cantidad: Number(cantidades[m.id] || 0) }))
+    .filter((x) => x.cantidad > 0);
   const totalUnidades = seleccionados.reduce((s, x) => s + x.cantidad, 0);
 
   return (
     <Dialog open={open} onOpenChange={abrir}>
-      <DialogTrigger asChild><Button><Plus className="size-4" /> Nuevo pedido</Button></DialogTrigger>
+      <DialogTrigger asChild>
+        <Button>
+          <Plus className="size-4" /> Nuevo pedido
+        </Button>
+      </DialogTrigger>
       <DialogContent className="flex max-h-[calc(var(--av)*0.92)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border/70 px-5 py-4">
           <DialogTitle>Nuevo pedido a proveedor</DialogTitle>
@@ -940,83 +732,191 @@ function PedidoDialog({ modelos, criticos, userId, userName, onDone }: { modelos
         </DialogHeader>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5"><Label>Proveedor</Label><Input value={proveedor} onChange={(e) => setProveedor(e.target.value)} placeholder="Nombre" /></div>
-            <div className="space-y-1.5"><Label>Notas</Label><Input value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" /></div>
+            <div className="space-y-1.5">
+              <Label>Proveedor</Label>
+              <Input
+                value={proveedor}
+                onChange={(e) => setProveedor(e.target.value)}
+                placeholder="Nombre"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Notas</Label>
+              <Input
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
+                placeholder="Opcional"
+              />
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input className="pl-9" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Filtrar…" />
+              <Input
+                className="pl-9"
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+                placeholder="Filtrar…"
+              />
             </div>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setSelected(new Set(criticos.map((m) => m.id)))}>Marcar críticos</Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => { setSelected(new Set()); setCantidades({}); }}>Limpiar</Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setSelected(new Set(criticos.map((m) => m.id)))}
+            >
+              Marcar críticos
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSelected(new Set());
+                setCantidades({});
+              }}
+            >
+              Limpiar
+            </Button>
           </div>
           <div className="overflow-hidden rounded-lg border border-border/70">
             <div className="grid grid-cols-[auto_1fr_72px_96px] gap-2 border-b border-border/70 bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <span /><span>Modelo</span><span className="text-right">Stock</span><span className="text-right">Cantidad</span>
+              <span />
+              <span>Modelo</span>
+              <span className="text-right">Stock</span>
+              <span className="text-right">Cantidad</span>
             </div>
             <div className="max-h-[calc(var(--av)*0.38)] overflow-y-auto">
               {modelosVisibles.map((m) => {
                 const critico = m.stock <= m.stock_minimo;
                 const checked = selected.has(m.id);
                 return (
-                  <div key={m.id} className={cn("grid grid-cols-[auto_1fr_72px_96px] items-center gap-2 border-b border-border/50 px-3 py-2.5", checked && "bg-primary/5", critico && "bg-destructive/[0.04]")}>
-                    <input type="checkbox" className="size-4 accent-teal-500" checked={checked} onChange={(e) => {
-                      setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(m.id); else next.delete(m.id); return next; });
-                      if (!e.target.checked) setCantidades((prev) => { const next = { ...prev }; delete next[m.id]; return next; });
-                    }} />
+                  <div
+                    key={m.id}
+                    className={cn(
+                      "grid grid-cols-[auto_1fr_72px_96px] items-center gap-2 border-b border-border/50 px-3 py-2.5",
+                      checked && "bg-primary/5",
+                      critico && "bg-destructive/[0.04]",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-teal-500"
+                      checked={checked}
+                      onChange={(e) => {
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          if (e.target.checked) next.add(m.id);
+                          else next.delete(m.id);
+                          return next;
+                        });
+                        if (!e.target.checked)
+                          setCantidades((prev) => {
+                            const next = { ...prev };
+                            delete next[m.id];
+                            return next;
+                          });
+                      }}
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{m.nombre}</p>
-                      <p className="truncate text-xs text-muted-foreground">{m.marca || "Sin marca"}{critico && <span className="ml-2 text-destructive">· crítico</span>}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {m.marca || "Sin marca"}
+                        {critico && <span className="ml-2 text-destructive">· crítico</span>}
+                      </p>
                     </div>
-                    <span className="text-right font-mono text-sm tabular-nums">{m.stock}<span className="text-muted-foreground">/{m.stock_minimo}</span></span>
-                    <Input type="number" min={1} className="h-8 text-right" disabled={!checked} value={cantidades[m.id] ?? ""} placeholder={checked ? "¿Cuántos?" : "—"} onChange={(e) => {
-                      const v = e.target.value;
-                      setCantidades((prev) => ({ ...prev, [m.id]: v }));
-                      if (v && Number(v) > 0) setSelected((prev) => new Set(prev).add(m.id));
-                    }} />
+                    <span className="text-right font-mono text-sm tabular-nums">
+                      {m.stock}
+                      <span className="text-muted-foreground">/{m.stock_minimo}</span>
+                    </span>
+                    <Input
+                      type="number"
+                      min={1}
+                      className="h-8 text-right"
+                      disabled={!checked}
+                      value={cantidades[m.id] ?? ""}
+                      placeholder={checked ? "¿Cuántos?" : "—"}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setCantidades((prev) => ({ ...prev, [m.id]: v }));
+                        if (v && Number(v) > 0) setSelected((prev) => new Set(prev).add(m.id));
+                      }}
+                    />
                   </div>
                 );
               })}
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-2 text-sm">
-            <span>Con cantidad: <strong>{seleccionados.length}</strong></span>
-            <span>Total: <strong className="font-mono">{totalUnidades}</strong> u.</span>
+            <span>
+              Con cantidad: <strong>{seleccionados.length}</strong>
+            </span>
+            <span>
+              Total: <strong className="font-mono">{totalUnidades}</strong> u.
+            </span>
           </div>
         </div>
         <DialogFooter className="border-t border-border/70 px-5 py-3">
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-          <Button type="button" disabled={saving || seleccionados.length === 0} onClick={async () => {
-            if (saving) return;
-            if (!seleccionados.length) return toast.error("Indicá cantidad en al menos un modelo");
-            setSaving(true);
-            const { data: pedido, error } = await api.from("toner_pedidos").insert({
-              estado: "borrador", proveedor: proveedor.trim() || null, notas: notas.trim() || null,
-              created_by: userId ?? null, created_by_nombre: userName ?? null,
-            });
-            if (error || !pedido) { setSaving(false); return toast.error(error?.message || "No se pudo crear"); }
-            const pedidoRow = pedido as Pedido;
-            for (const { modelo, cantidad } of seleccionados) {
-              const { error: itemErr } = await api.from("toner_pedido_items").insert({
-                pedido_id: pedidoRow.id, modelo_id: modelo.id, cantidad, stock_al_pedir: modelo.stock,
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            disabled={saving || seleccionados.length === 0}
+            onClick={async () => {
+              if (saving) return;
+              if (!seleccionados.length)
+                return toast.error("Indicá cantidad en al menos un modelo");
+              setSaving(true);
+              const { data: pedido, error } = await api.from("toner_pedidos").insert({
+                estado: "borrador",
+                proveedor: proveedor.trim() || null,
+                notas: notas.trim() || null,
+                created_by: userId ?? null,
+                created_by_nombre: userName ?? null,
               });
-              if (itemErr) { setSaving(false); return toast.error(itemErr.message); }
-            }
-            setSaving(false);
-            toast.success(`Pedido PED-${pedidoRow.numero} creado`);
-            setOpen(false);
-            onDone();
-            try {
-              abrirPdfPedido({
-                numero: pedidoRow.numero, proveedor: proveedor.trim() || null, notas: notas.trim() || null, solicitante: userName ?? null,
-                lineas: seleccionados.map(({ modelo, cantidad }) => ({ nombre: modelo.nombre, marca: modelo.marca, stock: modelo.stock, minimo: modelo.stock_minimo, cantidad })),
-              });
-            } catch (e) {
-              toast.error(e instanceof Error ? e.message : "Pedido creado; falló el PDF");
-            }
-          }}>
-            <FileText className="size-4" />{saving ? "Creando…" : "Crear e imprimir PDF"}
+              if (error || !pedido) {
+                setSaving(false);
+                return toast.error(error?.message || "No se pudo crear");
+              }
+              const pedidoRow = pedido as Pedido;
+              for (const { modelo, cantidad } of seleccionados) {
+                const { error: itemErr } = await api.from("toner_pedido_items").insert({
+                  pedido_id: pedidoRow.id,
+                  modelo_id: modelo.id,
+                  cantidad,
+                  stock_al_pedir: modelo.stock,
+                });
+                if (itemErr) {
+                  setSaving(false);
+                  return toast.error(itemErr.message);
+                }
+              }
+              setSaving(false);
+              toast.success(`Pedido PED-${pedidoRow.numero} creado`);
+              setOpen(false);
+              onDone();
+              try {
+                abrirPdfPedido({
+                  numero: pedidoRow.numero,
+                  proveedor: proveedor.trim() || null,
+                  notas: notas.trim() || null,
+                  solicitante: userName ?? null,
+                  lineas: seleccionados.map(({ modelo, cantidad }) => ({
+                    nombre: modelo.nombre,
+                    marca: modelo.marca,
+                    stock: modelo.stock,
+                    minimo: modelo.stock_minimo,
+                    cantidad,
+                  })),
+                });
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Pedido creado; falló el PDF");
+              }
+            }}
+          >
+            <FileText className="size-4" />
+            {saving ? "Creando…" : "Crear e imprimir PDF"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1031,37 +931,78 @@ function ModeloDialog({ modelo, onDone }: { modelo?: Modelo; onDone: () => void 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {isEditing ? <Button size="icon" variant="ghost" className="size-8" title="Editar"><Edit3 className="size-4" /></Button> : <Button size="sm" variant="outline"><Plus className="size-4" /> Nuevo modelo</Button>}
+        {isEditing ? (
+          <Button size="icon" variant="ghost" className="size-8" title="Editar">
+            <Edit3 className="size-4" />
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline">
+            <Plus className="size-4" /> Nuevo modelo
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader><DialogTitle>{isEditing ? "Editar modelo" : "Nuevo modelo"}</DialogTitle></DialogHeader>
-        <form className="grid gap-3" onSubmit={async (e) => {
-          e.preventDefault();
-          if (saving) return;
-          const fd = new FormData(e.currentTarget);
-          const nombre = String(fd.get("nombre") || "").trim();
-          const marca = String(fd.get("marca") || "").trim();
-          const prefijo = String(fd.get("prefijo") || "").trim().toLowerCase();
-          const stockMinimo = Number(fd.get("stock_minimo") || 0);
-          if (nombre.length < 2) return toast.error("Ingresá el modelo");
-          if (!/^[a-z0-9_-]{2,16}$/.test(prefijo)) return toast.error("Prefijo inválido");
-          if (!Number.isFinite(stockMinimo) || stockMinimo < 0) return toast.error("Mínimo inválido");
-          setSaving(true);
-          const payload = isEditing ? { nombre, marca, prefijo, stock_minimo: stockMinimo } : { nombre, marca, prefijo, stock: 0, stock_minimo: stockMinimo };
-          const { error } = isEditing ? await api.from("toner_modelos").update(payload).eq("id", modelo.id) : await api.from("toner_modelos").insert(payload);
-          setSaving(false);
-          if (error) return toast.error(error.message);
-          toast.success(isEditing ? "Actualizado" : "Creado");
-          setOpen(false);
-          onDone();
-        }}>
+        <DialogHeader>
+          <DialogTitle>{isEditing ? "Editar modelo" : "Nuevo modelo"}</DialogTitle>
+        </DialogHeader>
+        <form
+          className="grid gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (saving) return;
+            const fd = new FormData(e.currentTarget);
+            const nombre = String(fd.get("nombre") || "").trim();
+            const marca = String(fd.get("marca") || "").trim();
+            const prefijo = String(fd.get("prefijo") || "")
+              .trim()
+              .toLowerCase();
+            const stockMinimo = Number(fd.get("stock_minimo") || 0);
+            if (nombre.length < 2) return toast.error("Ingresá el modelo");
+            if (!/^[a-z0-9_-]{2,16}$/.test(prefijo)) return toast.error("Prefijo inválido");
+            if (!Number.isFinite(stockMinimo) || stockMinimo < 0)
+              return toast.error("Mínimo inválido");
+            setSaving(true);
+            const payload = isEditing
+              ? { nombre, marca, prefijo, stock_minimo: stockMinimo }
+              : { nombre, marca, prefijo, stock: 0, stock_minimo: stockMinimo };
+            const { error } = isEditing
+              ? await api.from("toner_modelos").update(payload).eq("id", modelo.id)
+              : await api.from("toner_modelos").insert(payload);
+            setSaving(false);
+            if (error) return toast.error(error.message);
+            toast.success(isEditing ? "Actualizado" : "Creado");
+            setOpen(false);
+            onDone();
+          }}
+        >
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2"><Label>Modelo</Label><Input name="nombre" required defaultValue={modelo?.nombre ?? ""} /></div>
-            <div className="space-y-1.5"><Label>Marca</Label><Input name="marca" defaultValue={modelo?.marca ?? ""} /></div>
-            <div className="space-y-1.5"><Label>Prefijo</Label><Input name="prefijo" required defaultValue={modelo?.prefijo ?? ""} /></div>
-            <div className="space-y-1.5"><Label>Stock mínimo</Label><Input type="number" name="stock_minimo" min={0} defaultValue={modelo?.stock_minimo ?? 2} /></div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Modelo</Label>
+              <Input name="nombre" required defaultValue={modelo?.nombre ?? ""} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Marca</Label>
+              <Input name="marca" defaultValue={modelo?.marca ?? ""} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Prefijo</Label>
+              <Input name="prefijo" required defaultValue={modelo?.prefijo ?? ""} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Stock mínimo</Label>
+              <Input
+                type="number"
+                name="stock_minimo"
+                min={0}
+                defaultValue={modelo?.stock_minimo ?? 2}
+              />
+            </div>
           </div>
-          <DialogFooter><Button type="submit" disabled={saving}><Save className="size-4" /> {saving ? "…" : "Guardar"}</Button></DialogFooter>
+          <DialogFooter>
+            <Button type="submit" disabled={saving}>
+              <Save className="size-4" /> {saving ? "…" : "Guardar"}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -1073,7 +1014,14 @@ function EliminarModeloDialog({ modelo, onDone }: { modelo: Modelo; onDone: () =
   const [deleting, setDeleting] = useState(false);
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <Button size="icon" variant="ghost" className="size-8 text-destructive" onClick={() => setOpen(true)}><Trash2 className="size-4" /></Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="size-8 text-destructive"
+        onClick={() => setOpen(true)}
+      >
+        <Trash2 className="size-4" />
+      </Button>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Eliminar modelo</AlertDialogTitle>
@@ -1081,69 +1029,131 @@ function EliminarModeloDialog({ modelo, onDone }: { modelo: Modelo; onDone: () =
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
-          <AlertDialogAction disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={async (ev) => {
-            ev.preventDefault();
-            setDeleting(true);
-            const { error } = await api.from("toner_modelos").delete().eq("id", modelo.id);
-            setDeleting(false);
-            if (error) return toast.error(error.message);
-            toast.success("Eliminado");
-            setOpen(false);
-            onDone();
-          }}>{deleting ? "…" : "Eliminar"}</AlertDialogAction>
+          <AlertDialogAction
+            disabled={deleting}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            onClick={async (ev) => {
+              ev.preventDefault();
+              setDeleting(true);
+              const { error } = await api.from("toner_modelos").delete().eq("id", modelo.id);
+              setDeleting(false);
+              if (error) return toast.error(error.message);
+              toast.success("Eliminado");
+              setOpen(false);
+              onDone();
+            }}
+          >
+            {deleting ? "…" : "Eliminar"}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );
 }
 
-function GenerarCodigosDialog({ open, setOpen, modelos, modeloSel, setModeloSel, generados, setGenerados, generar }: {
-  open: boolean; setOpen: (o: boolean) => void; modelos: Modelo[]; modeloSel: string; setModeloSel: (v: string) => void;
-  generados: string[]; setGenerados: (v: string[]) => void;
+function GenerarCodigosDialog({
+  open,
+  setOpen,
+  modelos,
+  modeloSel,
+  setModeloSel,
+  generados,
+  setGenerados,
+  generar,
+}: {
+  open: boolean;
+  setOpen: (o: boolean) => void;
+  modelos: Modelo[];
+  modeloSel: string;
+  setModeloSel: (v: string) => void;
+  generados: string[];
+  setGenerados: (v: string[]) => void;
   generar: ReturnType<typeof useMutation<string[], Error, { modelo_id: string; cantidad: number }>>;
 }) {
   const modeloSeleccionado = modelos.find((m) => m.id === modeloSel);
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) { setModeloSel(""); setGenerados([]); generar.reset(); }
+    if (!next) {
+      setModeloSel("");
+      setGenerados([]);
+      generar.reset();
+    }
   };
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         {generados.length > 0 ? (
           <>
-            <DialogHeader><DialogTitle>Códigos generados</DialogTitle><DialogDescription>{modeloSeleccionado?.nombre}</DialogDescription></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Códigos generados</DialogTitle>
+              <DialogDescription>{modeloSeleccionado?.nombre}</DialogDescription>
+            </DialogHeader>
             <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
               {generados.map((c, i) => (
-                <div key={c} className="flex justify-between rounded-md bg-muted/40 px-2 py-1.5 font-mono text-sm">
-                  <span className="text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>{c}
+                <div
+                  key={c}
+                  className="flex justify-between rounded-md bg-muted/40 px-2 py-1.5 font-mono text-sm"
+                >
+                  <span className="text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+                  {c}
                 </div>
               ))}
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => { navigator.clipboard.writeText(generados.join("\n")); toast.success("Copiado"); }}><Copy className="size-4" /> Copiar</Button>
-              <Button type="button" onClick={() => handleOpenChange(false)}>Listo</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  navigator.clipboard.writeText(generados.join("\n"));
+                  toast.success("Copiado");
+                }}
+              >
+                <Copy className="size-4" /> Copiar
+              </Button>
+              <Button type="button" onClick={() => handleOpenChange(false)}>
+                Listo
+              </Button>
             </div>
           </>
         ) : (
           <>
-            <DialogHeader><DialogTitle>Generar códigos</DialogTitle></DialogHeader>
-            <form className="grid gap-3" onSubmit={(e) => {
-              e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              const cantidad = Number(fd.get("cantidad") || 1);
-              if (!modeloSel) return toast.error("Elegí modelo");
-              generar.mutate({ modelo_id: modeloSel, cantidad });
-            }}>
+            <DialogHeader>
+              <DialogTitle>Generar códigos</DialogTitle>
+            </DialogHeader>
+            <form
+              className="grid gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                const cantidad = Number(fd.get("cantidad") || 1);
+                if (!modeloSel) return toast.error("Elegí modelo");
+                generar.mutate({ modelo_id: modeloSel, cantidad });
+              }}
+            >
               <div className="space-y-1.5">
                 <Label>Modelo</Label>
                 <Select value={modeloSel} onValueChange={setModeloSel}>
-                  <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
-                  <SelectContent>{modelos.map((m) => <SelectItem key={m.id} value={m.id}>{m.nombre} · próximo {m.correlativo + 1}</SelectItem>)}</SelectContent>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {modelos.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.nombre} · próximo {m.correlativo + 1}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5"><Label>Cantidad</Label><Input type="number" name="cantidad" min={1} max={200} defaultValue={1} /></div>
-              <DialogFooter><Button type="submit" disabled={generar.isPending}>{generar.isPending ? "…" : "Generar"}</Button></DialogFooter>
+              <div className="space-y-1.5">
+                <Label>Cantidad</Label>
+                <Input type="number" name="cantidad" min={1} max={200} defaultValue={1} />
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={generar.isPending}>
+                  {generar.isPending ? "…" : "Generar"}
+                </Button>
+              </DialogFooter>
             </form>
           </>
         )}
@@ -1153,22 +1163,32 @@ function GenerarCodigosDialog({ open, setOpen, modelos, modeloSel, setModeloSel,
 }
 
 function movimientoLabel(tipo: string) {
-  const map: Record<string, string> = { ingreso: "Ingreso", cargar: "Ingreso", entrada: "Ingreso", uso: "Uso", consumo: "Uso", salida: "Uso", reposicion: "Reposición", ajuste: "Ajuste" };
+  const map: Record<string, string> = {
+    ingreso: "Ingreso",
+    cargar: "Ingreso",
+    entrada: "Ingreso",
+    uso: "Uso",
+    consumo: "Uso",
+    salida: "Uso",
+    reposicion: "Reposición",
+    ajuste: "Ajuste",
+  };
   return map[tipo] || tipo;
 }
-function tipoBadgeVariant(tipo: string): "secondary" | "outline" | "destructive" | "default" {
-  if (["ingreso", "cargar", "entrada"].includes(tipo)) return "secondary";
-  if (["uso", "consumo", "salida", "reposicion"].includes(tipo)) return "outline";
-  return "default";
-}
-function pedidoEstadoVariant(estado: string): "secondary" | "outline" | "destructive" | "default" {
-  if (estado === "recibido") return "secondary";
-  if (estado === "enviado") return "default";
-  if (estado === "cancelado") return "destructive";
-  return "outline";
-}
+
 function exportPedidoCsv(p: Pedido, items: PedidoItem[]) {
-  exportCsv("pedido-PED-" + p.numero + ".csv", ["Pedido", "Estado", "Proveedor", "Modelo", "Cantidad", "Stock al pedir"], items.map((i) => ["PED-" + p.numero, p.estado, p.proveedor ?? "", i.toner_modelos?.nombre ?? i.modelo_id, i.cantidad, i.stock_al_pedir ?? ""]));
+  exportCsv(
+    "pedido-PED-" + p.numero + ".csv",
+    ["Pedido", "Estado", "Proveedor", "Modelo", "Cantidad", "Stock al pedir"],
+    items.map((i) => [
+      "PED-" + p.numero,
+      p.estado,
+      p.proveedor ?? "",
+      i.toner_modelos?.nombre ?? i.modelo_id,
+      i.cantidad,
+      i.stock_al_pedir ?? "",
+    ]),
+  );
   toast.success("CSV exportado");
 }
 function exportCsv(fileName: string, headers: string[], rows: Array<Array<string | number>>) {
@@ -1184,33 +1204,4 @@ function exportCsv(fileName: string, headers: string[], rows: Array<Array<string
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-type LoteCodigos = { id: string; codigoGenerado: string; modelo: string; cantidad: number; usados: number; generadoPor: string; fechaGenerado: string; sortDate: number };
-function agruparCodigosGenerados(unidades: Unidad[]): LoteCodigos[] {
-  const grupos = new Map<string, Unidad[]>();
-  for (const u of unidades) {
-    const fecha = new Date(u.created_at);
-    const minuto = Number.isNaN(fecha.getTime()) ? u.created_at : fecha.toISOString().slice(0, 16);
-    const key = u.lote_generacion_id || u.modelo_id + "|" + (u.generado_por_nombre || "") + "|" + minuto;
-    grupos.set(key, [...(grupos.get(key) ?? []), u]);
-  }
-  return Array.from(grupos.entries())
-    .map(([id, items]) => {
-      const ordenados = [...items].sort((a, b) => a.codigo.localeCompare(b.codigo, "es", { numeric: true }));
-      const primero = ordenados[0];
-      const desde = ordenados[0]?.codigo;
-      const hasta = ordenados[ordenados.length - 1]?.codigo;
-      return {
-        id,
-        codigoGenerado: ordenados.length === 1 ? desde : desde + " al " + hasta,
-        modelo: primero.toner_modelos?.nombre ?? "—",
-        cantidad: ordenados.length,
-        usados: ordenados.filter((u) => u.estado === "usado").length,
-        generadoPor: primero.generado_por_nombre || "—",
-        fechaGenerado: new Date(primero.created_at).getTime() ? new Date(primero.created_at).toLocaleString("es-AR") : "—",
-        sortDate: new Date(primero.created_at).getTime(),
-      };
-    })
-    .sort((a, b) => b.sortDate - a.sortDate);
 }

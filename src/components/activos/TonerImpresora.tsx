@@ -3,22 +3,48 @@ import { useState } from "react";
 import { Loader2, Printer, Replace } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import type { Activo } from "./dialogs";
 
 type Modelo = { id: string; nombre: string; stock: number };
-type Cambio = { id: string; created_at: string; cantidad: number; toner_entra: string | null; responsable: string | null; modelo_id: string };
+type Cambio = {
+  id: string;
+  created_at: string;
+  cantidad: number;
+  toner_entra: string | null;
+  responsable: string | null;
+  modelo_id: string;
+};
 
 /**
  * Tóner de una impresora: qué modelo usa y registrar el cambio con un toque
  * (se descuenta del depósito y queda en el historial de la impresora).
  */
-export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_modelo_id?: string | null }; onChanged: () => void }) {
+export function TonerImpresora({
+  item,
+  onChanged,
+}: {
+  item: Activo & { toner_modelo_id?: string | null };
+  onChanged: () => void;
+}) {
   const { profile, puedeEscribir, can } = useAuth();
   const puedeUsar = puedeEscribir("toners");
   const qc = useQueryClient();
@@ -32,18 +58,35 @@ export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_mod
     queryKey: ["toner_modelos", "lite"],
     enabled: can("toners", "view"),
     staleTime: 60_000,
-    queryFn: async () => ((await api.from("toner_modelos").select("id, nombre, stock").order("nombre")).data ?? []) as Modelo[],
+    queryFn: async () =>
+      ((await api.from("toner_modelos").select("id, nombre, stock").order("nombre")).data ??
+        []) as Modelo[],
   });
   const { data: cambios = [] } = useQuery({
     queryKey: ["toner_movimientos", "activo", item.id],
     enabled: can("toners", "view"),
     queryFn: async () =>
-      ((await api.from("toner_movimientos").select("id, created_at, cantidad, toner_entra, responsable, modelo_id").eq("activo_id", item.id).order("created_at", { ascending: false }).limit(5)).data ?? []) as Cambio[],
+      ((
+        await api
+          .from("toner_movimientos")
+          .select("id, created_at, cantidad, toner_entra, responsable, modelo_id")
+          .eq("activo_id", item.id)
+          .order("created_at", { ascending: false })
+          .limit(5)
+      ).data ?? []) as Cambio[],
   });
   const { data: disponibles = [] } = useQuery({
     queryKey: ["toner_unidades", "disponibles", modeloId],
     enabled: abierto && !!modeloId,
-    queryFn: async () => ((await api.from("toner_unidades").select("id, codigo").eq("modelo_id", modeloId).eq("estado", "en_stock").order("codigo")).data ?? []) as { id: string; codigo: string }[],
+    queryFn: async () =>
+      ((
+        await api
+          .from("toner_unidades")
+          .select("id, codigo")
+          .eq("modelo_id", modeloId)
+          .eq("estado", "en_stock")
+          .order("codigo")
+      ).data ?? []) as { id: string; codigo: string }[],
   });
   if (!can("toners", "view")) return null;
   const modelo = modelos.find((m) => m.id === (item.toner_modelo_id ?? ""));
@@ -57,27 +100,24 @@ export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_mod
     const unidad = disponibles.find((u) => u.id === codigo);
     const sector = item.sector || item.planta || "Sin sector";
     const responsable = profile?.full_name ?? "";
-    const { data, error } = await api.from("toner_movimientos").insert({
-      modelo_id: m.id,
-      tipo: "uso",
-      cantidad: 1,
-      sector,
-      responsable,
-      activo_id: item.id,
-      toner_entra: unidad?.codigo ?? null,
-      notas: [`Cambio en ${item.codigo}`, contador.trim() && `contador ${contador.trim()}`].filter(Boolean).join(" · "),
+    // El servidor descuenta del depósito, marca la etiqueta como instalada y guarda el cambio en el historial.
+    const { error } = await api.rpc("registrar_cambio_toner", {
+      _sector: sector,
+      _activo_id: item.id,
+      _tecnico_id: profile?.id ?? null,
+      _tecnico_nombre: responsable,
+      _codigo_entra: unidad?.codigo ?? null,
+      _modelo_id: unidad ? null : m.id,
+      _observacion: [`Cambio en ${item.codigo}`, contador.trim() && `contador ${contador.trim()}`]
+        .filter(Boolean)
+        .join(" · "),
     });
     if (error) {
       setGuardando(false);
       return toast.error(error.message);
     }
-    const mov = (Array.isArray(data) ? data[0] : data) as { id?: string } | null;
-    if (unidad) {
-      await api.from("toner_unidades").update({ estado: "usado", usado_at: new Date().toISOString(), usado_sector: sector, usado_por_nombre: responsable, movimiento_id: mov?.id ?? null }).eq("id", unidad.id).eq("estado", "en_stock");
-    }
-    // La impresora recuerda qué modelo usa; el contador queda en sus especificaciones.
+    // El contador queda en las especificaciones de la impresora.
     const extra: Record<string, unknown> = {};
-    if (item.toner_modelo_id !== m.id) extra.toner_modelo_id = m.id;
     if (contador.trim()) extra.specs = { ...(item.specs ?? {}), contador: contador.trim() };
     if (Object.keys(extra).length) await api.from("inventario").update(extra).eq("id", item.id);
     setGuardando(false);
@@ -88,6 +128,8 @@ export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_mod
     void qc.invalidateQueries({ queryKey: ["toner_movimientos"] });
     void qc.invalidateQueries({ queryKey: ["toner_modelos"] });
     void qc.invalidateQueries({ queryKey: ["toner_consumo"] });
+    void qc.invalidateQueries({ queryKey: ["toner_cambios"] });
+    void qc.invalidateQueries({ queryKey: ["toner_estadisticas"] });
     onChanged();
   };
 
@@ -112,7 +154,8 @@ export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_mod
       <p className="text-sm">
         {modelo ? (
           <>
-            Usa <span className="font-medium">{modelo.nombre}</span> <span className="text-muted-foreground">· {modelo.stock} en depósito</span>
+            Usa <span className="font-medium">{modelo.nombre}</span>{" "}
+            <span className="text-muted-foreground">· {modelo.stock} en depósito</span>
           </>
         ) : (
           <span className="text-muted-foreground">Todavía no se registró qué tóner usa.</span>
@@ -134,12 +177,21 @@ export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_mod
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Cambio de tóner · {item.codigo}</DialogTitle>
-            <DialogDescription>Se descuenta 1 del depósito y queda registrado en {item.sector || "el sector de la impresora"}.</DialogDescription>
+            <DialogDescription>
+              Se descuenta 1 del depósito y queda registrado en{" "}
+              {item.sector || "el sector de la impresora"}.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="space-y-1">
               <Label className="text-xs">Modelo</Label>
-              <Select value={modeloId} onValueChange={(v) => { setModeloId(v); setCodigo("none"); }}>
+              <Select
+                value={modeloId}
+                onValueChange={(v) => {
+                  setModeloId(v);
+                  setCodigo("none");
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Elegí el tóner" />
                 </SelectTrigger>
@@ -172,7 +224,13 @@ export function TonerImpresora({ item, onChanged }: { item: Activo & { toner_mod
             )}
             <div className="space-y-1">
               <Label className="text-xs">Contador de páginas (opcional)</Label>
-              <Input value={contador} onChange={(e) => setContador(e.target.value)} inputMode="numeric" className="num" placeholder={item.specs?.contador ?? "12.540"} />
+              <Input
+                value={contador}
+                onChange={(e) => setContador(e.target.value)}
+                inputMode="numeric"
+                className="num"
+                placeholder={item.specs?.contador ?? "12.540"}
+              />
             </div>
           </div>
           <DialogFooter>
