@@ -84,6 +84,7 @@ const TABLES = new Set([
   "insumos_plantillas",
   "guardia_intercambios",
   "instructivo_ejecuciones",
+  "toner_pedido_eventos",
   "toner_modelos",
   "toner_movimientos",
   "toner_pedido_items",
@@ -415,6 +416,7 @@ const MODULO_DE_TABLA: Record<string, string> = {
   insumos_plantillas: "oficina",
   guardia_intercambios: "guardias",
   instructivo_ejecuciones: "instructivos",
+  toner_pedido_eventos: "toners",
 };
 
 const ACCION_PERMISO = { select: "ver", insert: "crear", update: "editar", delete: "eliminar" } as const;
@@ -433,7 +435,7 @@ async function moduloAdjunto(filters: Filter[] | undefined, values?: Record<stri
 
 /** Módulo dueño de los adjuntos de cada entidad (ticket, activo o actualización de sistema). */
 function moduloDeEntidad(entidad: unknown) {
-  return entidad === "ticket" ? "tareas" : entidad === "actualizacion" ? "oficina" : "inventario";
+  return entidad === "ticket" ? "tareas" : entidad === "actualizacion" ? "oficina" : entidad === "toner_pedido" ? "toners" : "inventario";
 }
 
 /** Aplica la matriz de permisos del rol (Configuración → Roles y permisos). */
@@ -1046,6 +1048,118 @@ export const apiRpc = createServerFn({ method: "POST" })
         return { data: r.rows, error: null };
       } catch {
         return { data: [], error: null };
+      }
+    }
+    if (data.name === "pedido_toner") {
+      // Todo el ciclo de un pedido de tóner en el servidor y en una transacción: así el stock no se ingresa
+      // dos veces (doble clic, dos personas recibiendo) y cada paso queda en el historial del pedido.
+      const accion = String(data.args?._accion ?? "");
+      const pedidoId = String(data.args?._id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) throw new Error("Pedido inválido");
+      if (!(await hasModulePermission(session.user.id, "toners", "editar"))) throw new Error("Tu rol no puede modificar pedidos de tóner");
+      const actor = (await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]))?.full_name ?? "";
+      const txt = (v: unknown, max = 500) => {
+        const t = String(v ?? "").trim();
+        return t ? t.slice(0, max) : null;
+      };
+      const fecha = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) ? String(v) : null);
+      const dma = (f: string) => f.split("-").reverse().join("/");
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const ped = (await client.query<{ id: string; numero: number; estado: string }>(`select id, numero, estado from toner_pedidos where id = $1 for update`, [pedidoId])).rows[0];
+        if (!ped) throw new Error("Pedido inexistente");
+        const evento = (tipo: string, texto: string) =>
+          client.query(`insert into toner_pedido_eventos (pedido_id, tipo, texto, autor_nombre) values ($1, $2, $3, $4)`, [pedidoId, tipo, texto, actor]);
+        const abierto = ["borrador", "enviado", "confirmado", "parcial"].includes(ped.estado);
+        let mensaje = "";
+
+        if (accion === "enviar") {
+          if (ped.estado !== "borrador") throw new Error("Solo se envía un pedido en borrador");
+          const fe = fecha(data.args?._fecha_estimada);
+          await client.query(`update toner_pedidos set estado = 'enviado', enviado_at = now(), fecha_estimada = coalesce($2::date, fecha_estimada), updated_at = now() where id = $1`, [pedidoId, fe]);
+          await evento("enviado", `Enviado al proveedor${fe ? ` · entrega estimada ${dma(fe)}` : ""}`);
+          mensaje = "Pedido enviado";
+        } else if (accion === "confirmar") {
+          if (!["enviado", "borrador"].includes(ped.estado)) throw new Error("El pedido ya no está esperando confirmación");
+          const orden = txt(data.args?._nro_orden, 80);
+          const fe = fecha(data.args?._fecha_estimada);
+          await client.query(
+            `update toner_pedidos set estado = 'confirmado', confirmado_at = now(), enviado_at = coalesce(enviado_at, now()), nro_orden = coalesce($2, nro_orden), fecha_estimada = coalesce($3::date, fecha_estimada), updated_at = now() where id = $1`,
+            [pedidoId, orden, fe],
+          );
+          await evento("confirmado", `El proveedor confirmó el pedido${orden ? ` · orden ${orden}` : ""}${fe ? ` · entrega ${dma(fe)}` : ""}`);
+          mensaje = "Pedido confirmado";
+        } else if (accion === "fecha") {
+          const fe = fecha(data.args?._fecha_estimada);
+          await client.query(`update toner_pedidos set fecha_estimada = $2::date, updated_at = now() where id = $1`, [pedidoId, fe]);
+          await evento("fecha", fe ? `Entrega estimada cambiada al ${dma(fe)}` : "Se quitó la fecha estimada de entrega");
+          mensaje = "Fecha actualizada";
+        } else if (accion === "recibir") {
+          if (!abierto) throw new Error(`El pedido está ${ped.estado}`);
+          const items = (Array.isArray(data.args?._items) ? data.args._items : []) as { id: string; cantidad: number }[];
+          const remito = txt(data.args?._remito, 80);
+          const responsable = txt(data.args?._responsable, 120) ?? actor;
+          const detalle: string[] = [];
+          let total = 0;
+          for (const it of items) {
+            const cant = Math.floor(Number(it.cantidad) || 0);
+            if (cant <= 0 || !/^[0-9a-f-]{36}$/i.test(String(it.id))) continue;
+            // Nunca se recibe más de lo que falta (evita sumar stock de más).
+            const fila = (
+              await client.query<{ modelo_id: string; nombre: string; falta: number }>(
+                `select i.modelo_id, m.nombre, greatest(i.cantidad - i.cantidad_recibida, 0)::int falta
+                   from toner_pedido_items i join toner_modelos m on m.id = i.modelo_id where i.id = $1 and i.pedido_id = $2`,
+                [it.id, pedidoId],
+              )
+            ).rows[0];
+            if (!fila) continue;
+            const real = Math.min(cant, fila.falta);
+            if (real <= 0) continue;
+            await client.query(`update toner_pedido_items set cantidad_recibida = cantidad_recibida + $2 where id = $1`, [it.id, real]);
+            await client.query(`insert into toner_movimientos (modelo_id, tipo, cantidad, responsable, notas) values ($1, 'ingreso', $2, $3, $4)`, [
+              fila.modelo_id,
+              real,
+              responsable,
+              `Recepción PED-${ped.numero}${remito ? ` · remito ${remito}` : ""}`,
+            ]);
+            detalle.push(`${fila.nombre} ×${real}`);
+            total += real;
+          }
+          if (!total) throw new Error("No hay cantidades para recibir (o ya llegó todo)");
+          const resto = (await client.query<{ falta: number }>(`select coalesce(sum(greatest(cantidad - cantidad_recibida, 0)), 0)::int falta from toner_pedido_items where pedido_id = $1`, [pedidoId])).rows[0].falta;
+          const completo = resto === 0;
+          await client.query(`update toner_pedidos set estado = $2, recibido_at = case when $3 then now() else recibido_at end, updated_at = now() where id = $1`, [pedidoId, completo ? "recibido" : "parcial", completo]);
+          await evento(completo ? "recibido" : "parcial", `${completo ? "Recibido completo" : `Recepción parcial (faltan ${resto} u.)`}: ${detalle.join(", ")}${remito ? ` · remito ${remito}` : ""}`);
+          mensaje = completo ? `Recibido completo · +${total} u. al depósito` : `+${total} u. al depósito · faltan ${resto}`;
+        } else if (accion === "cancelar") {
+          if (!abierto) throw new Error(`El pedido está ${ped.estado}`);
+          const motivo = txt(data.args?._motivo, 300);
+          await client.query(`update toner_pedidos set estado = 'cancelado', cancelado_at = now(), motivo_cancelacion = $2, updated_at = now() where id = $1`, [pedidoId, motivo]);
+          await evento("cancelado", `Pedido cancelado${motivo ? `: ${motivo}` : ""}`);
+          mensaje = "Pedido cancelado";
+        } else if (accion === "reabrir") {
+          if (ped.estado !== "cancelado") throw new Error("Solo se reabre un pedido cancelado");
+          const recibido = (await client.query<{ n: number }>(`select coalesce(sum(cantidad_recibida), 0)::int n from toner_pedido_items where pedido_id = $1`, [pedidoId])).rows[0].n;
+          await client.query(`update toner_pedidos set estado = $2, cancelado_at = null, updated_at = now() where id = $1`, [pedidoId, recibido > 0 ? "parcial" : "borrador"]);
+          await evento("reabierto", "Pedido reabierto");
+          mensaje = "Pedido reabierto";
+        } else if (accion === "nota") {
+          const nota = txt(data.args?._texto, 1000);
+          if (!nota) throw new Error("Escribí la nota");
+          await evento("nota", nota);
+          mensaje = "Nota agregada";
+        } else {
+          throw new Error("Acción inválida");
+        }
+        await client.query("commit");
+        await writeAudit(session.user.id, "toner_pedidos", "editar", [{ id: pedidoId, numero: ped.numero, estado: accion }], { accion });
+        return { data: { mensaje }, error: null };
+      } catch (e) {
+        await client.query("rollback").catch(() => {});
+        throw e;
+      } finally {
+        client.release();
       }
     }
     if (data.name === "consumo_toners") {

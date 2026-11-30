@@ -287,6 +287,20 @@ export function iniciarBot({ one, query }) {
     const mant = (await query(`select id, codigo, coalesce(nullif(descripcion,''), nombre) nombre, sector, mant_proximo from inventario where mant_proximo <= current_date order by mant_proximo`).catch(() => ({ rows: [] }))).rows;
     await avisarGrupo("mantenimiento", mant, (a) => `mant:${a.id}:${String(a.mant_proximo).slice(0, 10)}`, (n) => `🛠️ <b>${n} mantenimiento${n === 1 ? "" : "s"} preventivo${n === 1 ? "" : "s"} para hacer</b>`, (a) => `<b>${esc(a.codigo)}</b> ${esc(a.nombre)}${a.sector ? `\n   📍 ${esc(a.sector)}` : ""}`);
 
+    const tonerDemorados = (
+      await query(
+        `select id, numero, proveedor, fecha_estimada from toner_pedidos
+          where estado in ('enviado', 'confirmado', 'parcial') and fecha_estimada < current_date order by fecha_estimada`,
+      ).catch(() => ({ rows: [] }))
+    ).rows;
+    await avisarGrupo(
+      "toner_demorado",
+      tonerDemorados,
+      (p) => `tonerdem:${p.id}:${String(p.fecha_estimada).slice(0, 10)}`,
+      (n) => `🚚 <b>${n} pedido${n === 1 ? "" : "s"} de tóner demorado${n === 1 ? "" : "s"}</b>\n<i>Pasó la fecha de entrega estimada</i>`,
+      (p) => `<b>PED-${p.numero}</b>${p.proveedor ? ` · ${esc(p.proveedor)}` : ""}\n   Llegaba el ${new Date(p.fecha_estimada).toLocaleDateString("es-AR")}`,
+    );
+
     const garantias = (
       await query(`select id, codigo, coalesce(nullif(descripcion,''), nombre) nombre, garantia_hasta from inventario where garantia_hasta between current_date and current_date + 30 order by garantia_hasta`).catch(() => ({ rows: [] }))
     ).rows;

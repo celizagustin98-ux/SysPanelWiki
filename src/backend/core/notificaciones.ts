@@ -50,6 +50,7 @@ export const EVENTOS_EXTERNOS = [
   "pedido_estado",
   "mantenimiento",
   "garantia",
+  "toner_demorado",
   "version_sin_subir",
   "respaldo",
   "disco",
@@ -375,6 +376,22 @@ async function calcularAlertas(userId: string): Promise<Alerta[]> {
       titulo: `${versiones.rows.length} versión${versiones.rows.length === 1 ? "" : "es"} sin subir hace más de 2 días`,
       cuerpo: versiones.rows.map((v) => `${v.sistema}${v.version ? ` v${v.version}` : ""} (${v.dias} d)`).join(", "),
       link: "/oficina?tab=actualizaciones",
+    });
+
+  const tonerDemorados = await seguro(() =>
+    query<{ numero: number; proveedor: string | null }>(
+      `select numero, proveedor from toner_pedidos
+        where estado in ('enviado', 'confirmado', 'parcial') and fecha_estimada < current_date order by fecha_estimada limit 6`,
+    ),
+  );
+  if (tonerDemorados?.rows.length)
+    alertas.push({
+      id: "toner-demorados",
+      tipo: "toner",
+      tono: "warn",
+      titulo: `${tonerDemorados.rows.length} pedido${tonerDemorados.rows.length === 1 ? "" : "s"} de tóner demorado${tonerDemorados.rows.length === 1 ? "" : "s"}`,
+      cuerpo: tonerDemorados.rows.map((p) => `PED-${p.numero}${p.proveedor ? ` (${p.proveedor})` : ""}`).join(", "),
+      link: "/toners?tab=pedidos",
     });
 
   const mant = await seguro(() =>

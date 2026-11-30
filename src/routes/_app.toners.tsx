@@ -4,7 +4,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Boxes,
-  ClipboardList,
   Copy,
   Download,
   Edit3,
@@ -51,13 +50,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AvisoPedidoSugerido, ConsumoToners } from "@/components/toners/ConsumoToners";
+import { PedidosToner, type ItemPedidoToner, type PedidoToner } from "@/components/toners/PedidosToner";
 import { FiltroChips, PieTabla, THEAD_CLASE, ThOrden, useOrden } from "@/components/tabla/Tabla";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { abrirPdfPedido } from "@/lib/toner-pedido-pdf";
 import { cn } from "@/lib/utils";
 import { StatTile } from "@/components/StatTile";
-import { confirmar } from "@/components/Confirmar";
 
 export const Route = createFileRoute("/_app/toners")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -113,27 +112,8 @@ type Unidad = {
   toner_modelos: { nombre: string } | null;
 };
 
-type Pedido = {
-  id: string;
-  numero: number;
-  estado: string;
-  proveedor: string | null;
-  notas: string | null;
-  created_by_nombre: string | null;
-  enviado_at: string | null;
-  recibido_at: string | null;
-  created_at: string;
-};
-
-type PedidoItem = {
-  id: string;
-  pedido_id: string;
-  modelo_id: string;
-  cantidad: number;
-  stock_al_pedir: number | null;
-  cantidad_recibida: number;
-  toner_modelos: { nombre: string } | null;
-};
+type Pedido = PedidoToner;
+type PedidoItem = ItemPedidoToner;
 
 /** Consultas principales del módulo (las comparten la pantalla y la precarga del menú). */
 const consultaModelosToner = queryOptions({
@@ -195,7 +175,7 @@ function TonersPage() {
         .from("toner_pedidos")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(500);
       if (error) throw error;
       return data as Pedido[];
     },
@@ -326,14 +306,6 @@ function TonersPage() {
     }
   };
 
-  const eliminarPedido = async (p: Pedido) => {
-    if (!(await confirmar(`¿Eliminar PED-${p.numero}?`, { detalle: "Esta acción no se puede deshacer.", peligro: true }))) return;
-    await api.from("toner_pedido_items").delete().eq("pedido_id", p.id);
-    const { error } = await api.from("toner_pedidos").delete().eq("id", p.id);
-    if (error) return toast.error(error.message);
-    toast.success("Pedido eliminado");
-    refresh();
-  };
 
   return (
     <div>
@@ -580,7 +552,7 @@ function TonersPage() {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <div>
                 <CardTitle className="flex items-center gap-2 text-base"><ShoppingCart className="size-4 text-primary" /> Pedidos al proveedor</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">Al recibir, confirmá si llegó todo o cargá las cantidades reales.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Seguimiento de cada pedido: envío, confirmación, recepciones parciales e historial.</p>
               </div>
               {canWrite && <PedidoDialog modelos={modelos} criticos={criticos} userId={user?.id} userName={profile?.full_name} onDone={refresh} />}
             </CardHeader>
@@ -595,75 +567,15 @@ function TonersPage() {
                   </div>
                 </div>
               )}
-              {pedidos.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border/70 py-14 text-center">
-                  <ClipboardList className="mx-auto mb-3 size-10 text-muted-foreground/50" />
-                  <p className="font-medium">Todavía no hay pedidos</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {pedidos.map((p) => {
-                    const items = pedidoItems.filter((i) => i.pedido_id === p.id);
-                    const total = items.reduce((s, i) => s + i.cantidad, 0);
-                    return (
-                      <div key={p.id} className="rounded-xl border border-border/70 bg-card/40 p-4 shadow-sm">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-base font-bold">PED-{p.numero}</span>
-                              <Badge variant={pedidoEstadoVariant(p.estado)} className="capitalize">{p.estado}</Badge>
-                            </div>
-                            <p className="text-sm text-muted-foreground">{p.proveedor || "Sin proveedor"} · {items.length} modelo(s) · {total} u.</p>
-                            <p className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString("es-AR")}{p.created_by_nombre ? ` · ${p.created_by_nombre}` : ""}</p>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            <Button size="sm" onClick={() => descargarPdfPedido(p, items)}><FileText className="size-3.5" /> PDF</Button>
-                            <Button size="sm" variant="outline" onClick={() => exportPedidoCsv(p, items)}><Download className="size-3.5" /> CSV</Button>
-                            {canWrite && p.estado === "borrador" && (
-                              <Button size="sm" variant="secondary" onClick={async () => {
-                                const { error } = await api.from("toner_pedidos").update({ estado: "enviado", enviado_at: new Date().toISOString() }).eq("id", p.id);
-                                if (error) return toast.error(error.message);
-                                toast.success("Marcado como enviado");
-                                refresh();
-                              }}>Enviado</Button>
-                            )}
-                            {canWrite && (p.estado === "enviado" || p.estado === "borrador") && (
-                              <RecibirPedidoDialog pedido={p} items={items} responsable={responsableDefault} onDone={refresh} />
-                            )}
-                            {canWrite && (
-                              <Button size="icon" variant="ghost" className="size-8 text-destructive" title="Eliminar" onClick={() => eliminarPedido(p)}>
-                                <Trash2 className="size-4" />
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                        {items.length > 0 && (
-                          <div className="mt-3 overflow-hidden rounded-lg border border-border/60">
-                            <Table>
-                              <TableHeader>
-                                <TableRow className="bg-muted/30">
-                                  <TableHead>Modelo</TableHead>
-                                  <TableHead className="w-24 text-right">Cant.</TableHead>
-                                  <TableHead className="w-28 text-right">Stock al pedir</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {items.map((i) => (
-                                  <TableRow key={i.id}>
-                                    <TableCell className="text-sm">{i.toner_modelos?.nombre ?? i.modelo_id}</TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">{i.cantidad}</TableCell>
-                                    <TableCell className="text-right font-mono text-muted-foreground tabular-nums">{i.stock_al_pedir ?? "—"}</TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <PedidosToner
+                pedidos={pedidos}
+                items={pedidoItems}
+                canWrite={!!canWrite}
+                responsable={responsableDefault}
+                onRefresh={refresh}
+                onPdf={descargarPdfPedido}
+                onCsv={exportPedidoCsv}
+              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -717,175 +629,6 @@ function TonersPage() {
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-function RecibirPedidoDialog({
-  pedido,
-  items,
-  responsable,
-  onDone,
-}: {
-  pedido: Pedido;
-  items: PedidoItem[];
-  responsable: string;
-  onDone: () => void;
-}) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [parcialOpen, setParcialOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [cantidades, setCantidades] = useState<Record<string, string>>({});
-  const totalPedido = items.reduce((s, i) => s + i.cantidad, 0);
-
-  const abrirConfirm = () => {
-    const init: Record<string, string> = {};
-    for (const i of items) init[i.id] = String(i.cantidad);
-    setCantidades(init);
-    setConfirmOpen(true);
-  };
-
-  const recibir = async (recibidos: { item: PedidoItem; cantidad: number }[]) => {
-    const validos = recibidos.filter((r) => r.cantidad > 0);
-    if (!validos.length) return toast.error("Indicá al menos una cantidad recibida");
-    if (saving) return;
-    setSaving(true);
-    // Se marca el pedido como recibido solo si todavía no lo estaba: evita ingresar el stock dos veces
-    // (doble clic o dos personas recibiendo el mismo pedido).
-    const claim = (await api
-      .from("toner_pedidos")
-      .update({ estado: "recibido", recibido_at: new Date().toISOString() })
-      .eq("id", pedido.id)
-      .neq("estado", "recibido")) as { count?: number; error: Error | null };
-    if (claim.error) {
-      setSaving(false);
-      return toast.error(claim.error.message);
-    }
-    if (!claim.count) {
-      setSaving(false);
-      setConfirmOpen(false);
-      setParcialOpen(false);
-      onDone();
-      return toast.info(`PED-${pedido.numero} ya estaba recibido`);
-    }
-    for (const { item, cantidad } of validos) {
-      const { error } = await api.from("toner_movimientos").insert({
-        modelo_id: item.modelo_id,
-        tipo: "ingreso",
-        cantidad,
-        responsable,
-        notas: `Recepcion PED-${pedido.numero}`,
-      });
-      if (error) {
-        setSaving(false);
-        return toast.error(error.message);
-      }
-      await api.from("toner_pedido_items").update({ cantidad_recibida: cantidad }).eq("id", item.id);
-    }
-    setSaving(false);
-    toast.success(`Recibidas ${validos.reduce((s, r) => s + r.cantidad, 0)} u. · stock actualizado`);
-    setConfirmOpen(false);
-    setParcialOpen(false);
-    onDone();
-  };
-
-  return (
-    <>
-      <Button size="sm" onClick={abrirConfirm} disabled={saving || pedido.estado === "recibido"}>
-        <PackagePlus className="size-3.5" /> Recibir
-      </Button>
-
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Recibiste PED-{pedido.numero} completo?</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>
-                  Se ingresarán <strong className="text-foreground">{totalPedido}</strong> unidades al depósito:
-                </p>
-                <ul className="max-h-40 list-disc space-y-1 overflow-y-auto pl-5">
-                  {items.map((i) => (
-                    <li key={i.id}>
-                      {i.toner_modelos?.nombre ?? i.modelo_id}: <strong>{i.cantidad}</strong>
-                    </li>
-                  ))}
-                </ul>
-                <p>Si llegó todo, aceptá. Si llegó distinto, cargá las cantidades reales.</p>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
-            <AlertDialogCancel disabled={saving}>Cancelar</AlertDialogCancel>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving}
-              onClick={() => {
-                setConfirmOpen(false);
-                setParcialOpen(true);
-              }}
-            >
-              No, cargar cantidades
-            </Button>
-            <AlertDialogAction
-              disabled={saving}
-              onClick={async (e) => {
-                e.preventDefault();
-                await recibir(items.map((item) => ({ item, cantidad: item.cantidad })));
-              }}
-            >
-              {saving ? "Guardando…" : "Sí, recibí todo"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <Dialog open={parcialOpen} onOpenChange={setParcialOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Cantidades recibidas · PED-{pedido.numero}</DialogTitle>
-            <DialogDescription>Solo se suman al depósito las unidades que indiques.</DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[calc(var(--av)*0.50)] space-y-3 overflow-y-auto">
-            {items.map((i) => (
-              <div key={i.id} className="grid grid-cols-[1fr_88px] items-center gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{i.toner_modelos?.nombre ?? i.modelo_id}</p>
-                  <p className="text-xs text-muted-foreground">Pedido: {i.cantidad}</p>
-                </div>
-                <Input
-                  type="number"
-                  min={0}
-                  className="h-9 text-right"
-                  value={cantidades[i.id] ?? ""}
-                  onChange={(e) => setCantidades((prev) => ({ ...prev, [i.id]: e.target.value }))}
-                  placeholder="0"
-                />
-              </div>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={saving} onClick={() => setParcialOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              disabled={saving}
-              onClick={async () => {
-                await recibir(
-                  items.map((item) => ({
-                    item,
-                    cantidad: Math.max(0, Number(cantidades[item.id] || 0)),
-                  })),
-                );
-              }}
-            >
-              {saving ? "Guardando…" : "Confirmar recepción"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }
 

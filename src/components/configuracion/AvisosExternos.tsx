@@ -42,6 +42,7 @@ const GRUPOS: { titulo: string; eventos: Evento[] }[] = [
     titulo: "Stock, compras y equipos",
     eventos: [
       { value: "toner_bajo", label: "Tóner bajo el mínimo", detalle: "Cada vez que un modelo queda en o por debajo del mínimo." },
+      { value: "toner_demorado", label: "Pedido de tóner demorado", detalle: "Pedidos que pasaron la fecha de entrega estimada sin llegar completos." },
       { value: "pedido_estado", label: "Pedidos de compra", detalle: "Cuando un pedido se aprueba o se recibe completo." },
       { value: "mantenimiento", label: "Mantenimiento preventivo", detalle: "Equipos a los que les toca el preventivo." },
       { value: "garantia", label: "Garantías por vencer", detalle: "Equipos con garantía que vence en 30 días." },
