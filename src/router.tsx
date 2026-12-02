@@ -21,6 +21,9 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // El contenido scrollea dentro de #contenido (no la ventana): al entrar a otra pantalla vuelve arriba.
+    // Sin esto el módulo nuevo abría a mitad de página y sus textos quedaban debajo del encabezado.
+    scrollToTopSelectors: ["#contenido"],
     // Precarga el código de la pantalla al pasar el mouse por el menú.
     defaultPreload: "intent",
     defaultPreloadStaleTime: 30_000,
