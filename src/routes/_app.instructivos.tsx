@@ -55,6 +55,7 @@ import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { ChecklistInstructivo } from "@/components/instructivos/Checklist";
+import { PanelInstructivo } from "@/components/instructivos/PanelInstructivo";
 
 export const Route = createFileRoute("/_app/instructivos")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -797,6 +798,14 @@ function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onO
     },
   });
   const [progreso, setProgreso] = useState<{ hechos: number; total: number } | null>(null);
+  // Obligatorios que esta persona todavía no leyó (o salió una versión nueva).
+  const { data: paraLeer = [] } = useQuery({
+    queryKey: ["instructivos_para_leer"],
+    queryFn: async () => {
+      const { data } = await api.rpc("instructivos_para_leer");
+      return (data ?? []) as { id: string; title: string; version: number; leida: number | null }[];
+    },
+  });
 
   const indexarTodos = async () => {
     const lista = pendientes;
@@ -818,10 +827,33 @@ function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onO
     await onIndexado();
   };
 
-  if (!aRevisar.length && !(canWrite && pendientes.length)) return null;
+  if (!aRevisar.length && !(canWrite && pendientes.length) && !paraLeer.length) return null;
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <>
+        {paraLeer.length > 0 && (
+          <div className="panel border-warn/40 p-3.5">
+            <p className="eyebrow mb-2 text-warn">Para leer ({paraLeer.length})</p>
+            <ul className="space-y-1">
+              {paraLeer.slice(0, 6).map((p) => {
+                const d = docs.find((x) => x.id === p.id);
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      disabled={!d}
+                      onClick={() => d && onOpen(d)}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] hover:bg-muted"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                      {p.leida != null && <span className="shrink-0 text-[10.5px] text-warn">versión nueva</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {aRevisar.length > 0 && (
           <div className="panel border-crit/30 p-3.5">
             <p className="eyebrow mb-2 text-crit">Para revisar ({aRevisar.length})</p>
@@ -1306,6 +1338,11 @@ function DocViewer({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const replaceInput = useRef<HTMLInputElement>(null);
+  // Versión anterior que se está mirando (null = la actual) y PDF nuevo esperando la nota de cambios.
+  const [viendo, setViendo] = useState<{ id: string; version: number; created_at: string } | null>(null);
+  const [pendiente, setPendiente] = useState<File | null>(null);
+  const [cambios, setCambios] = useState("");
+  const qcDoc = useQueryClient();
   const [form, setForm] = useState({
     title: doc.title,
     descripcion: doc.descripcion ?? "",
@@ -1316,6 +1353,7 @@ function DocViewer({
   useEffect(() => {
     setForm({ title: doc.title, descripcion: doc.descripcion ?? "", tags: (doc.tags ?? []).join(", "), folder: doc.folder_id ?? "root" });
     setEditing(false);
+    setViendo(null);
     // Contador dedicado: no genera revisiones ni auditoría.
     void api.rpc("registrar_vista_instructivo", { _id: doc.id });
   }, [doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1324,10 +1362,11 @@ function DocViewer({
     let alive = true;
     let url = "";
     setPdfSrc("");
-    if (!pdf?.id) return;
+    const idPdf = viendo?.id ?? pdf?.id;
+    if (!idPdf) return;
     setLoadingPdf(true);
     api.instructivos
-      .pdfBlobUrl(pdf.id)
+      .pdfBlobUrl(idPdf)
       .then((u) => {
         url = u;
         if (alive) setPdfSrc(u);
@@ -1339,7 +1378,7 @@ function DocViewer({
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [pdf?.id]);
+  }, [pdf?.id, viendo?.id]);
 
   const guardar = async () => {
     if (!form.title.trim()) return toast.error("El título no puede quedar vacío");
@@ -1358,9 +1397,18 @@ function DocViewer({
     await onChanged();
   };
 
-  const reemplazar = async (file: File) => {
+  const reemplazar = (file: File) => {
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return toast.error("Solo PDF");
     if (file.size > MAX_PDF_MB * 1024 * 1024) return toast.error(`El PDF supera ${MAX_PDF_MB} MB`);
+    // Primero se pregunta qué cambió (queda en el historial de versiones).
+    setCambios("");
+    setPendiente(file);
+  };
+
+  /** Sube el PDF nuevo como versión: el anterior no se borra, queda en Versiones. */
+  const subirVersion = async () => {
+    const file = pendiente;
+    if (!file) return;
     setReplacing(true);
     const path = `${doc.id}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
     const up = await api.storage.from("instructivos").upload(path, file);
@@ -1368,15 +1416,21 @@ function DocViewer({
       setReplacing(false);
       return toast.error(up.error.message);
     }
-    const res = pdf
-      ? await api.from("wiki_attachments").update({ file_name: file.name, file_path: path, file_size: file.size }).eq("id", pdf.id)
-      : await api.from("wiki_attachments").insert({ doc_id: doc.id, file_name: file.name, file_path: path, file_size: file.size, created_by: userId });
-    if (pdf && !res.error) await api.storage.from("instructivos").remove(pdf.file_path);
+    const { data, error } = await api.rpc("instructivo_nueva_version", {
+      _id: doc.id,
+      _file_name: file.name,
+      _file_path: path,
+      _file_size: file.size,
+      _cambios: cambios,
+    });
     setReplacing(false);
-    if (res.error) return toast.error(res.error.message);
-    const nuevo = (Array.isArray(res.data) ? res.data[0] : res.data) as { id?: string } | null;
-    void indexarPdf(doc.id, pdf?.id ?? nuevo?.id, file);
-    toast.success(pdf ? "PDF reemplazado" : "PDF cargado");
+    if (error) return toast.error(error.message);
+    const r = data as { version: number; adjunto: string | null };
+    setPendiente(null);
+    setViendo(null);
+    void indexarPdf(doc.id, r.adjunto ?? undefined, file);
+    toast.success(pdf ? `PDF actualizado: versión ${r.version}` : "PDF cargado");
+    void qcDoc.invalidateQueries({ queryKey: ["instructivo_detalle", doc.id] });
     await onChanged();
   };
 
@@ -1422,6 +1476,16 @@ function DocViewer({
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="panel overflow-hidden">
+          {viendo && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-warn/40 bg-warn/10 px-3 py-2 text-[13px]">
+              <span>
+                Estás viendo la <b>versión {viendo.version}</b> ({formatDate(viendo.created_at)}), que ya no es la vigente.
+              </span>
+              <Button size="sm" variant="outline" className="ml-auto h-7" onClick={() => setViendo(null)}>
+                Volver a la actual
+              </Button>
+            </div>
+          )}
           {loadingPdf ? (
             <div className="grid h-[calc(var(--av)*0.70)] place-items-center text-sm text-muted-foreground">
               <Loader2 className="size-6 animate-spin" />
@@ -1504,6 +1568,8 @@ function DocViewer({
 
               <ChecklistInstructivo docId={doc.id} titulo={doc.title} pasos={doc.pasos ?? []} canWrite={canWrite} onChanged={onChanged} />
 
+              <PanelInstructivo docId={doc.id} canWrite={canWrite} viendo={viendo?.id ?? null} onVerVersion={setViendo} onCambio={onChanged} />
+
               <dl className="grid grid-cols-2 gap-3 border-y border-border/70 py-4 text-[13px]">
                 <Meta label="Archivo" value={pdf?.file_name ?? "—"} wide />
                 <Meta label="Tamaño" value={formatBytes(pdf?.file_size)} />
@@ -1576,6 +1642,39 @@ function DocViewer({
           e.target.value = "";
         }}
       />
+
+      <Dialog open={!!pendiente} onOpenChange={(v) => !v && !replacing && setPendiente(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{pdf ? "Nueva versión del instructivo" : "Subir el PDF"}</DialogTitle>
+            <DialogDescription>
+              {pdf
+                ? "La versión actual queda guardada en Versiones. Si es de lectura obligatoria, todos van a tener que volver a leerlo."
+                : pendiente?.name}
+            </DialogDescription>
+          </DialogHeader>
+          {pdf && (
+            <div className="space-y-1.5">
+              <Label>¿Qué cambió?</Label>
+              <Textarea
+                rows={3}
+                value={cambios}
+                onChange={(e) => setCambios(e.target.value)}
+                placeholder="Ej.: se agregó el paso para configurar la VPN en Windows 11"
+                maxLength={500}
+              />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPendiente(null)} disabled={replacing}>
+              Cancelar
+            </Button>
+            <Button onClick={() => void subirVersion()} disabled={replacing}>
+              {replacing ? <Loader2 className="animate-spin" /> : <Upload />} {pdf ? "Subir versión" : "Subir PDF"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
