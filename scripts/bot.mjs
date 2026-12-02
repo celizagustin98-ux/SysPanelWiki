@@ -337,10 +337,18 @@ export function iniciarBot({ one, query }) {
 
     const clavesRotar = (
       await query(
-        `select id, servicio from credenciales where rotar_cada_dias is not null and coalesce(last_rotated_at, updated_at, created_at) < now() - rotar_cada_dias * interval '1 day'`,
+        `select id, servicio, vence_el from credenciales
+          where (rotar_cada_dias is not null and coalesce(last_rotated_at, updated_at, created_at) < now() - rotar_cada_dias * interval '1 day')
+             or (vence_el is not null and vence_el <= current_date + 15)`,
       ).catch(() => ({ rows: [] }))
     ).rows;
-    await avisarGrupo("clave_rotar", clavesRotar, (c) => `clave:${c.id}:${dia.slice(0, 7)}`, () => "🔑 <b>Claves que toca cambiar</b>", (c) => esc(c.servicio));
+    await avisarGrupo(
+      "clave_rotar",
+      clavesRotar,
+      (c) => `clave:${c.id}:${dia.slice(0, 7)}`,
+      () => "🔑 <b>Claves para cambiar o por vencer</b>",
+      (c) => `${esc(c.servicio)}${c.vence_el ? ` — vence el ${new Date(c.vence_el).toLocaleDateString("es-AR")}` : ""}`,
+    );
   }
 
   // ── Comandos del grupo: /estado, /tickets, /guardia, /toners, /pendientes, /ayuda ──

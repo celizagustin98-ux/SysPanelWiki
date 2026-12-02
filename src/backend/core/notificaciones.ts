@@ -320,8 +320,9 @@ async function calcularAlertas(userId: string): Promise<Alerta[]> {
   const claves = await seguro(() =>
     query<{ servicio: string }>(
       `select servicio from credenciales
-        where responsable_id = $1 and rotar_cada_dias is not null
-          and coalesce(last_rotated_at, updated_at, created_at) < now() - rotar_cada_dias * interval '1 day'
+        where responsable_id = $1
+          and ((rotar_cada_dias is not null and coalesce(last_rotated_at, updated_at, created_at) < now() - rotar_cada_dias * interval '1 day')
+            or (vence_el is not null and vence_el <= current_date + 15))
         order by servicio limit 8`,
       [userId],
     ),
@@ -331,7 +332,7 @@ async function calcularAlertas(userId: string): Promise<Alerta[]> {
       id: "claves-rotar",
       tipo: "clave",
       tono: "warn",
-      titulo: `${claves.rows.length} clave${claves.rows.length === 1 ? "" : "s"} a tu cargo para cambiar`,
+      titulo: `${claves.rows.length} clave${claves.rows.length === 1 ? "" : "s"} a tu cargo para cambiar o por vencer`,
       cuerpo: claves.rows.map((c) => c.servicio).join(", "),
       link: "/credenciales",
     });
