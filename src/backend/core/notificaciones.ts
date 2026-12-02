@@ -39,6 +39,7 @@ function ticketLabel(t: Record<string, unknown>) {
 /** Avisos del Bot Sistema. Los tres primeros salen al momento desde la app; el resto los revisa scripts/bot.mjs cada minuto. */
 export const EVENTOS_EXTERNOS = [
   "ticket_critico",
+  "solicitud_nueva",
   "version_pendiente",
   "version_problemas",
   "ticket_sin_asignar",

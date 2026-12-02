@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient, queryOptions, keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BarChart3, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, PenLine, Search, Timer } from "lucide-react";
+import { BarChart3, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Inbox, PenLine, Search, Timer } from "lucide-react";
+import { Solicitudes, useSolicitudesNuevas } from "@/components/tickets/Solicitudes";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,9 +45,10 @@ export const Route = createFileRoute("/_app/tareas")({
     void context.queryClient.prefetchQuery(consultaTicketsActivos);
   },
   ssr: false,
-  validateSearch: (s: Record<string, unknown>): { ticket?: string; nuevo?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { ticket?: string; nuevo?: string; vista?: string } => ({
     ...(typeof s.ticket === "string" ? { ticket: s.ticket } : {}),
     ...(s.nuevo ? { nuevo: String(s.nuevo) } : {}),
+    ...(s.vista === "solicitudes" ? { vista: "solicitudes" } : {}),
   }),
   head: () => ({
     meta: [
@@ -58,7 +60,7 @@ export const Route = createFileRoute("/_app/tareas")({
   component: TicketsPage,
 });
 
-type Vista = "metricas" | "activos" | "historial";
+type Vista = "metricas" | "activos" | "historial" | "solicitudes";
 
 const PRIO_BADGE: Record<string, string> = {
   critica: "bg-crit/12 text-crit",
@@ -113,7 +115,9 @@ function TicketsPage() {
   const { user, profile, puedeEscribir } = useAuth();
   const canWrite = puedeEscribir("tareas");
   const qc = useQueryClient();
-  const [vista, setVista] = useState<Vista>("activos");
+  const { ticket: ticketParam, nuevo: nuevoParam, vista: vistaParam } = Route.useSearch();
+  const solicitudesNuevas = useSolicitudesNuevas();
+  const [vista, setVista] = useState<Vista>(vistaParam === "solicitudes" ? "solicitudes" : "activos");
   const [alcance, setAlcanceState] = useState<Alcance>(() => {
     try {
       const v = localStorage.getItem(ALCANCE_KEY);
@@ -131,7 +135,6 @@ function TicketsPage() {
     }
   };
   const [q, setQ] = useState("");
-  const { ticket: ticketParam, nuevo: nuevoParam } = Route.useSearch();
   const [selectedId, setSelectedId] = useState<string | null>(ticketParam ?? null);
   // Tickets tildados para acciones en lote.
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -410,7 +413,7 @@ function TicketsPage() {
         }
       />
 
-      {vista !== "metricas" && (
+      {vista !== "metricas" && vista !== "solicitudes" && (
       <div className="mb-3 grid gap-2.5 sm:grid-cols-3 stagger">
         <KpiCard
           icon={<ClipboardList className="size-4" />}
@@ -496,8 +499,25 @@ function TicketsPage() {
           <BarChart3 className="size-3.5" />
           Métricas
         </button>
+        <button
+          type="button"
+          onClick={() => setVista("solicitudes")}
+          title="Pedidos que llegan por los QR de cada lugar"
+          className={cn(
+            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+            vista === "solicitudes" ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Inbox className="size-3.5" />
+          Solicitudes
+          {solicitudesNuevas > 0 && (
+            <span className="num inline-flex min-w-5 justify-center rounded bg-crit px-1.5 text-[11px] font-semibold text-white">
+              {solicitudesNuevas}
+            </span>
+          )}
+        </button>
       </div>
-        {vista !== "metricas" && (
+        {vista !== "metricas" && vista !== "solicitudes" && (
         <div role="group" aria-label="Qué tickets ver" className="inline-flex flex-wrap rounded-lg border border-border bg-card p-1 shadow-xs">
           {ALCANCES.map((a) => (
             <button
@@ -643,6 +663,10 @@ function TicketsPage() {
       )}
 
       {vista === "metricas" && <MetricasTecnicos nombre={nombre} />}
+
+      {vista === "solicitudes" && (
+        <Solicitudes perfiles={perfiles} onAbrirTicket={(id) => setSelectedId(id)} />
+      )}
 
       {vista === "historial" && (
         <HistorialMes

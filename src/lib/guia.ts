@@ -183,6 +183,53 @@ export const GUIA: SeccionGuia[] = [
     ],
   },
   {
+    id: "solicitudes",
+    titulo: "Solicitudes por QR",
+    icono: "Inbox",
+    resumen:
+      "Cada lugar (consultorio, sector) tiene un cartel con un QR. Quien lo escanea con el celular le pide una tarea a Sistemas sin tener usuario. Las solicitudes llegan a Tickets → Solicitudes, separadas de los tickets internos.",
+    pasos: [
+      {
+        titulo: "Crear los lugares",
+        detalle:
+          "Tickets → Solicitudes → Lugares y QR: escribí el lugar, el sector y la planta y tocá Agregar.",
+      },
+      {
+        titulo: "Imprimir los carteles",
+        detalle:
+          "En la misma ventana: Cartel (uno), Un cartel por hoja o 4 por hoja (para escritorios). Pegalos donde se vean.",
+      },
+      {
+        titulo: "Qué completa quien pide",
+        detalle:
+          "Qué necesita, su nombre, su interno (opcional) y si es urgente. Recibe un número y un código de seguimiento.",
+      },
+      {
+        titulo: "Aceptar",
+        detalle:
+          "Crea el ticket con los datos de quien pidió (las urgentes salen con prioridad Alta). Podés elegir categoría y a quién asignarlo.",
+      },
+      {
+        titulo: "Rechazar",
+        detalle: "Con un motivo (hay motivos rápidos). Quien pidió lo ve al consultar su código.",
+      },
+      {
+        titulo: "Seguimiento",
+        detalle:
+          "Volviendo a escanear el QR (o con su código), quien pidió ve si está recibida, en curso, resuelta o rechazada.",
+      },
+      {
+        titulo: "Avisos",
+        detalle:
+          "Cada solicitud llega a la campana de quienes atienden tickets y, si está encendido en Bot Sistema, al grupo de Telegram (en el horario de envío).",
+      },
+    ],
+    consejos: [
+      "Los QR funcionan dentro de la red del lugar (el wifi interno).",
+      "Si un QR ya no se usa, desactivalo: deja de aceptar pedidos sin perder el historial.",
+    ],
+  },
+  {
     id: "activos",
     titulo: "Activos IT (inventario)",
     icono: "Boxes",

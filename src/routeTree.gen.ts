@@ -29,6 +29,7 @@ import { Route as AppTareasRouteImport } from './routes/_app.tareas'
 import { Route as AppTonersRouteImport } from './routes/_app.toners'
 import { Route as AppUsuariosRouteImport } from './routes/_app.usuarios'
 import { Route as QCodigoRouteImport } from './routes/q.$codigo'
+import { Route as SCodigoRouteImport } from './routes/s.$codigo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -129,6 +130,11 @@ const QCodigoRoute = QCodigoRouteImport.update({
   path: '/q/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SCodigoRoute = SCodigoRouteImport.update({
+  id: '/s/$codigo',
+  path: '/s/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -150,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/toners': typeof AppTonersRoute
   '/usuarios': typeof AppUsuariosRoute
   '/q/$codigo': typeof QCodigoRoute
+  '/s/$codigo': typeof SCodigoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   '/toners': typeof AppTonersRoute
   '/usuarios': typeof AppUsuariosRoute
   '/q/$codigo': typeof QCodigoRoute
+  '/s/$codigo': typeof SCodigoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -194,6 +202,7 @@ export interface FileRoutesById {
   '/_app/toners': typeof AppTonersRoute
   '/_app/usuarios': typeof AppUsuariosRoute
   '/q/$codigo': typeof QCodigoRoute
+  '/s/$codigo': typeof SCodigoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -217,6 +226,7 @@ export interface FileRouteTypes {
     | '/toners'
     | '/usuarios'
     | '/q/$codigo'
+    | '/s/$codigo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -238,6 +248,7 @@ export interface FileRouteTypes {
     | '/toners'
     | '/usuarios'
     | '/q/$codigo'
+    | '/s/$codigo'
   id:
     | '__root__'
     | '/'
@@ -260,6 +271,7 @@ export interface FileRouteTypes {
     | '/_app/toners'
     | '/_app/usuarios'
     | '/q/$codigo'
+    | '/s/$codigo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   QCodigoRoute: typeof QCodigoRoute
+  SCodigoRoute: typeof SCodigoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -412,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/s/$codigo': {
+      id: '/s/$codigo'
+      path: '/s/$codigo'
+      fullPath: '/s/$codigo'
+      preLoaderRoute: typeof SCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -459,6 +479,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   QCodigoRoute: QCodigoRoute,
+  SCodigoRoute: SCodigoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
