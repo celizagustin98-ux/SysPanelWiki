@@ -1109,6 +1109,136 @@ async function qrAjustesPublicos() {
   }
 }
 
+/** Deja un aviso del bot en cola (sale en el horario de envío, si el evento está encendido). */
+async function encolarAvisoBot(evento, html, resumen) {
+  try {
+    const v = (await one(`select valor from ajustes where clave = 'avisos_telegram'`))?.valor;
+    if (!v?.token || !v?.chat_id) return;
+    if (Array.isArray(v.eventos) && !v.eventos.includes(evento)) return;
+    await query(
+      `insert into bot_envios (clave, evento, texto, destino, html, pendiente) values ($1, $2, $3, $4, $5, true)`,
+      [`al-momento:${randomBytes(12).toString("hex")}`, evento, String(resumen).slice(0, 500), String(v.chat_id), html],
+    );
+  } catch (error) {
+    console.error("[bot] no se pudo encolar el aviso:", error.message);
+  }
+}
+
+const escHtmlBot = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * Solicitudes de tareas por QR (sin login): el QR de cada lugar abre un formulario; la solicitud
+ * llega a Tickets → Solicitudes. Quien la envía puede ver en qué está con su código de seguimiento.
+ */
+async function handleSolicitudPublica(req, res) {
+  const url = new URL(req.url || "/", "http://localhost");
+  const m = /^\/api\/solicitud\/(lugar|enviar|estado)\/([A-Za-z0-9]{4,20})$/.exec(url.pathname);
+  if (!m) return false;
+  const [, accion, codigo] = m;
+  try {
+    const ip = clientIp(req);
+    if (accion === "estado" && req.method === "GET") {
+      rateLimit(`solest:${ip}`, 60, 60_000);
+      const s = await one(
+        `select s.numero, s.estado, s.motivo, s.lugar_nombre, s.sector, s.created_at, s.atendida_at,
+                t.numero as ticket_numero, t.estado as ticket_estado, t.resolucion as ticket_resolucion
+           from solicitudes s left join tareas t on t.id = s.tarea_id
+          where s.seguimiento = upper($1)`,
+        [codigo],
+      );
+      if (!s) {
+        sendJson(res, 404, { error: "No encontramos una solicitud con ese código." });
+        return true;
+      }
+      sendJson(res, 200, {
+        numero: s.numero,
+        estado: s.estado,
+        motivo: s.motivo,
+        lugar: s.lugar_nombre,
+        sector: s.sector,
+        creada: s.created_at,
+        atendida: s.atendida_at,
+        ticket: s.ticket_numero ? { numero: s.ticket_numero, estado: s.ticket_estado, resolucion: s.ticket_resolucion } : null,
+      });
+      return true;
+    }
+
+    const lugar = await one(`select id, nombre, sector, planta, activo from solicitud_lugares where codigo = lower($1)`, [codigo]);
+    if (accion === "lugar" && req.method === "GET") {
+      rateLimit(`sollug:${ip}`, 120, 60_000);
+      const ajustes = await qrAjustesPublicos();
+      sendJson(res, 200, {
+        existe: !!lugar,
+        activo: !!lugar?.activo,
+        lugar: lugar ? { nombre: lugar.nombre, sector: lugar.sector, planta: lugar.planta } : null,
+        organizacion: ajustes.org_nombre || null,
+        area: ajustes.org_area || null,
+      });
+      return true;
+    }
+
+    if (accion === "enviar" && req.method === "POST") {
+      rateLimit(`solenv:${ip}`, 6, 60 * 60_000);
+      rateLimit(`solenvlug:${codigo}`, 40, 60 * 60_000);
+      if (!lugar || !lugar.activo) {
+        sendJson(res, 404, { error: "Este QR ya no está habilitado. Avisá a Sistemas por teléfono." });
+        return true;
+      }
+      const body = await readJson(req);
+      if (body.sitio) {
+        // Campo trampa para bots: se responde OK sin crear nada.
+        sendJson(res, 201, { ok: true, numero: 0, seguimiento: "" });
+        return true;
+      }
+      const nombre = String(body.nombre || "").trim().slice(0, 80);
+      const interno = String(body.interno || "").trim().slice(0, 30);
+      const descripcion = String(body.descripcion || "").trim().slice(0, 1500);
+      const urgente = body.urgente === true || body.urgente === "on" || body.urgente === "true";
+      if (nombre.length < 2 || descripcion.length < 5) {
+        sendJson(res, 400, { error: "Completá tu nombre y qué necesitás." });
+        return true;
+      }
+      const s = await one(
+        `insert into solicitudes (lugar_id, lugar_nombre, sector, nombre, interno, descripcion, urgente)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id, numero, seguimiento`,
+        [lugar.id, lugar.nombre, lugar.sector, nombre, interno || null, descripcion, urgente],
+      );
+      const titulo = `${urgente ? "Urgente · " : ""}Solicitud #${s.numero} · ${lugar.nombre}`;
+      await query(
+        `insert into audit_log (actor_nombre, actor_email, modulo, accion, entidad_id, entidad_desc, detalle)
+         values ($1, '', 'tareas', 'crear', $2, $3, $4::jsonb)`,
+        [`${nombre} (QR)`, s.id, titulo, JSON.stringify({ canal: "solicitud", ip })],
+      ).catch(() => {});
+      await query(
+        `insert into notificaciones (user_id, tipo, titulo, cuerpo, link, actor_nombre)
+         select distinct ur.user_id, 'ticket', $1, $2, '/tareas?vista=solicitudes', $3
+           from user_roles ur
+           left join role_permissions rp on rp.role = ur.role and rp.modulo = 'tareas'
+          where ur.role = 'administrador' or rp.can_edit`,
+        [titulo, descripcion.split(/\r?\n/)[0].slice(0, 140), nombre],
+      ).catch(() => {});
+      const html = [
+        `📥 <b>${escHtmlBot(titulo)}</b>`,
+        "",
+        `   📍 ${escHtmlBot(lugar.nombre)} · ${escHtmlBot(lugar.sector)}`,
+        `   👤 ${escHtmlBot(nombre)}${interno ? ` (int. ${escHtmlBot(interno)})` : ""}`,
+        `   📝 ${escHtmlBot(descripcion.slice(0, 300))}`,
+        "",
+        "   Aceptala o rechazala en Tickets → Solicitudes.",
+      ].join("\n");
+      await encolarAvisoBot("solicitud_nueva", html, `${titulo} · ${descripcion.slice(0, 120)}`);
+      sendJson(res, 201, { ok: true, numero: s.numero, seguimiento: s.seguimiento });
+      return true;
+    }
+
+    sendJson(res, 405, { error: "Método no permitido" });
+    return true;
+  } catch (error) {
+    sendJson(res, error.statusCode || 500, { error: error.statusCode ? error.message : "No se pudo procesar el pedido" });
+    return true;
+  }
+}
+
 async function handleQrPublico(req, res) {
   const url = new URL(req.url || "/", "http://localhost");
   const m = /^\/api\/qr\/(info|reporte)\/([^/]+)$/.exec(url.pathname);
@@ -1240,6 +1370,7 @@ const server = createServer(async (req, res) => {
     if (await handleAuth(req, res)) return;
     if (await handleAdjunto(req, res)) return;
     if (await handleQrPublico(req, res)) return;
+    if (await handleSolicitudPublica(req, res)) return;
     if (await handleSalud(req, res)) return;
     if (await handleSystem(req, res)) return;
     if (await handleUpdates(req, res)) return;

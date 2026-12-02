@@ -92,6 +92,8 @@ const TABLES = new Set([
   "instructivo_ejecuciones",
   "toner_pedido_eventos",
   "toner_cambios",
+  "solicitudes",
+  "solicitud_lugares",
   "toner_modelos",
   "toner_movimientos",
   "toner_pedido_items",
@@ -526,6 +528,8 @@ const MODULO_DE_TABLA: Record<string, string> = {
   instructivo_ejecuciones: "instructivos",
   toner_pedido_eventos: "toners",
   toner_cambios: "toners",
+  solicitudes: "tareas",
+  solicitud_lugares: "tareas",
 };
 
 const ACCION_PERMISO = {
@@ -1466,6 +1470,97 @@ export const apiRpc = createServerFn({ method: "POST" })
       } catch {
         return { data: [], error: null };
       }
+    }
+    if (data.name === "solicitud_aceptar") {
+      // Solicitud por QR aceptada: se crea el ticket (con los datos de quien la pidió) y queda vinculado.
+      if (!(await hasModulePermission(session.user.id, "tareas", "crear")))
+        throw new Error("Tu rol no puede crear tickets");
+      const a = data.args ?? {};
+      const id = String(a._id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Solicitud inválida");
+      const prioridad = ["critica", "alta", "media", "baja"].includes(String(a._prioridad)) ? String(a._prioridad) : "media";
+      const categoria = String(a._categoria ?? "Otro").trim().slice(0, 40) || "Otro";
+      const asignado = /^[0-9a-f-]{36}$/i.test(String(a._asignado_a ?? "")) ? String(a._asignado_a) : null;
+      const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]);
+      // El número se toma antes de abrir la transacción (usa otra conexión).
+      const fila = await assignTicketNumero({});
+      const client = await pool.connect();
+      let ticket: Record<string, unknown> | null = null;
+      try {
+        await client.query("begin");
+        const s = (
+          await client.query<{
+            numero: number;
+            estado: string;
+            nombre: string;
+            interno: string | null;
+            descripcion: string;
+            urgente: boolean;
+            sector: string | null;
+            lugar_nombre: string | null;
+          }>(`select numero, estado, nombre, interno, descripcion, urgente, sector, lugar_nombre from solicitudes where id = $1 for update`, [id])
+        ).rows[0];
+        if (!s) throw new Error("La solicitud ya no existe");
+        if (s.estado !== "nueva") throw new Error("Esa solicitud ya fue atendida por otra persona");
+        const titulo =
+          String(a._titulo ?? "").trim().slice(0, 140) ||
+          `${s.lugar_nombre ?? s.sector ?? "Solicitud"} · ${s.descripcion.split(/\r?\n/)[0].slice(0, 90)}`;
+        const descripcion = [
+          s.descripcion,
+          "",
+          `— Solicitud #${s.numero} por QR${s.lugar_nombre ? ` desde ${s.lugar_nombre}` : ""}`,
+          s.interno ? `Interno: ${s.interno}` : null,
+        ]
+          .filter((l) => l !== null)
+          .join("\n");
+        ticket = (
+          await client.query(
+            `insert into tareas (titulo, descripcion, tipo, prioridad, categoria, sector, asignado_a, estado, canal, solicitante_nombre, numero)
+             values ($1, $2, 'pedido', $3, $4, $5, $6, $7, 'solicitud', $8, $9) returning *`,
+            [
+              titulo,
+              descripcion,
+              s.urgente && prioridad === "media" ? "alta" : prioridad,
+              categoria,
+              s.sector,
+              asignado,
+              asignado ? "asignado" : "nuevo",
+              s.nombre,
+              fila.numero ?? null,
+            ],
+          )
+        ).rows[0];
+        await client.query(
+          `update solicitudes set estado = 'aceptada', tarea_id = $2, atendida_por = $3, atendida_por_nombre = $4, atendida_at = now() where id = $1`,
+          [id, ticket?.id, session.user.id, actor?.full_name ?? ""],
+        );
+        await client.query("commit");
+      } catch (e) {
+        await client.query("rollback").catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+      await writeAudit(session.user.id, "tareas", "crear", [ticket as Record<string, unknown>], { origen: "solicitud" });
+      await notificarCambios("tareas", "insert", session.user.id, [ticket as Record<string, unknown>]);
+      return { data: { ticket: { id: ticket?.id, numero: ticket?.numero } }, error: null };
+    }
+    if (data.name === "solicitud_rechazar") {
+      if (!(await hasModulePermission(session.user.id, "tareas", "editar")))
+        throw new Error("Tu rol no puede atender solicitudes");
+      const id = String(data.args?._id ?? "");
+      const motivo = String(data.args?._motivo ?? "").trim().slice(0, 500);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Solicitud inválida");
+      if (motivo.length < 3) throw new Error("Escribí el motivo: lo va a ver quien la pidió");
+      const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]);
+      const r = await one<{ id: string; numero: number }>(
+        `update solicitudes set estado = 'rechazada', motivo = $2, atendida_por = $3, atendida_por_nombre = $4, atendida_at = now()
+          where id = $1 and estado = 'nueva' returning id, numero`,
+        [id, motivo, session.user.id, actor?.full_name ?? ""],
+      );
+      if (!r) throw new Error("Esa solicitud ya fue atendida por otra persona");
+      await writeAudit(session.user.id, "solicitudes", "editar", [{ id: r.id, numero: r.numero, estado: "rechazada" }], { motivo });
+      return { data: { ok: true }, error: null };
     }
     if (data.name === "registrar_cambio_toner") {
       // Cambio de tóner en una impresora: entra uno del depósito (se descuenta 1 del stock) y se retira el que

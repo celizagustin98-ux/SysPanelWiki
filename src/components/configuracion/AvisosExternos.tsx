@@ -26,6 +26,7 @@ const GRUPOS: { titulo: string; eventos: Evento[] }[] = [
     titulo: "Tickets",
     eventos: [
       { value: "ticket_critico", label: "Ticket crítico (al momento)", detalle: "Cuando se carga un ticket con prioridad crítica." },
+      { value: "solicitud_nueva", label: "Solicitud por QR", detalle: "Cuando alguien pide una tarea escaneando el QR de un lugar." },
       { value: "ticket_sin_asignar", label: "Sin tomar", detalle: "Tickets que nadie tomó después de las horas configuradas." },
       { value: "ticket_sla", label: "Fuera de SLA", detalle: "Pasaron el plazo de resolución de su prioridad." },
       { value: "ticket_vencido", label: "Fecha límite vencida", detalle: "Tickets abiertos cuya fecha límite ya pasó." },
