@@ -18,7 +18,10 @@ import {
   ShieldCheck,
   Sun,
   Ticket,
+  CircleHelp,
 } from "lucide-react";
+import { MenuCuenta } from "@/components/MenuCuenta";
+import { temaDeRuta } from "@/lib/guia";
 import { BrandLockup, BrandMark } from "@/components/brand/BrandMark";
 import { Button } from "@/components/ui/button";
 import { Notificaciones } from "@/components/Notificaciones";
@@ -40,7 +43,7 @@ type NavItem = {
   icon: typeof LayoutDashboard;
   modulo: Modulo | null;
   adminOnly: boolean;
-  group: "principal" | "operacion" | "admin";
+  group: "principal" | "operacion" | "admin" | "cuenta";
   hint: string;
 };
 
@@ -54,12 +57,15 @@ export const NAV: NavItem[] = [
   { to: "/instructivos", label: "Instructivos", icon: BookOpen, modulo: "instructivos", adminOnly: false, group: "operacion", hint: "Procedimientos" },
   { to: "/credenciales", label: "Credenciales", icon: ShieldCheck, modulo: "credenciales", adminOnly: false, group: "operacion", hint: "Accesos cifrados" },
   { to: "/configuracion", label: "Configuración", icon: Settings2, modulo: null, adminOnly: true, group: "admin", hint: "Usuarios, roles, auditoría y sistema" },
+  { to: "/perfil", label: "Mi perfil", icon: UserRound, modulo: null, adminOnly: false, group: "cuenta", hint: "Tus datos, foto, contraseña y avisos" },
+  { to: "/ayuda", label: "Centro de ayuda", icon: CircleHelp, modulo: null, adminOnly: false, group: "cuenta", hint: "Cómo se usa cada módulo" },
 ];
 
 const GROUP_LABEL: Record<NavItem["group"], string> = {
   principal: "General",
   operacion: "Operación",
   admin: "Administración",
+  cuenta: "Cuenta",
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -163,7 +169,7 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const groups = (["principal", "operacion", "admin"] as const)
+  const groups = (["principal", "operacion", "admin", "cuenta"] as const)
     .map((group) => ({ group, items: nav.filter((item) => item.group === group) }))
     .filter((entry) => entry.items.length > 0);
 
@@ -266,31 +272,34 @@ export function AppShell() {
                 className={cn("flex items-center gap-2.5 rounded-lg bg-white/[0.04] p-2", mini && "flex-col bg-transparent p-0")}
                 title={online ? `En línea${status.data?.version ? ` · ${status.data.version}` : ""}` : "Sin conexión con el servidor"}
               >
-                <Link
-                  to="/perfil"
-                  title="Mi perfil"
-                  aria-label="Mi perfil"
-                  className="relative grid size-8 shrink-0 place-items-center rounded-md bg-gradient-to-br from-sidebar-primary/35 to-sidebar-primary/10 font-mono text-[11px] font-semibold text-sidebar-primary ring-1 ring-sidebar-primary/25 transition hover:ring-sidebar-primary/60"
-                >
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="" className="size-full rounded-md object-cover" />
-                  ) : (
-                    initials
-                  )}
-                  <span
-                    className="led absolute -bottom-0.5 -right-0.5 ring-2 ring-sidebar"
-                    data-tone={status.isLoading ? undefined : online ? "ok" : "crit"}
-                    data-pulse={!!online}
-                  />
-                </Link>
-                {!mini && (
-                  <Link to="/perfil" className="aparece-tarde min-w-0 flex-1 rounded-sm hover:[&>p:first-child]:text-white">
-                    <p className="truncate text-[13px] font-medium text-sidebar-foreground">{displayName}</p>
-                    <p className="truncate text-[11px] text-sidebar-foreground/45">
-                      {roles.find((r) => r.clave === role)?.nombre ?? ROLE_LABEL[role ?? ""] ?? "—"} · {status.isLoading ? "verificando…" : online ? "en línea" : "sin conexión"}
-                    </p>
-                  </Link>
-                )}
+                <MenuCuenta lado={mini ? "right" : "top"} alinear="start">
+                  <button
+                    type="button"
+                    aria-label="Mi cuenta: perfil, configuración, ayuda y salir"
+                    className={cn("group flex min-w-0 items-center gap-2.5 rounded-md text-left", !mini && "flex-1")}
+                  >
+                    <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-gradient-to-br from-sidebar-primary/35 to-sidebar-primary/10 font-mono text-[11px] font-semibold text-sidebar-primary ring-1 ring-sidebar-primary/25 transition group-hover:ring-sidebar-primary/60">
+                      {profile?.avatar_url ? (
+                        <img src={profile.avatar_url} alt="" className="size-full rounded-md object-cover" />
+                      ) : (
+                        initials
+                      )}
+                      <span
+                        className="led absolute -bottom-0.5 -right-0.5 ring-2 ring-sidebar"
+                        data-tone={status.isLoading ? undefined : online ? "ok" : "crit"}
+                        data-pulse={!!online}
+                      />
+                    </span>
+                    {!mini && (
+                      <span className="aparece-tarde min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium text-sidebar-foreground group-hover:text-white">{displayName}</span>
+                        <span className="block truncate text-[11px] text-sidebar-foreground/45">
+                          {roles.find((r) => r.clave === role)?.nombre ?? ROLE_LABEL[role ?? ""] ?? "—"} · {status.isLoading ? "verificando…" : online ? "en línea" : "sin conexión"}
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                </MenuCuenta>
                 <div className={cn("flex shrink-0 gap-0.5", mini && "flex-col items-center")}>
                   <SidebarIconButton label={theme === "dark" ? "Modo claro" : "Modo oscuro"} onClick={toggle} icon={theme === "dark" ? <Sun /> : <Moon />} />
                   <SidebarIconButton label="Cerrar sesión" onClick={handleSignOut} icon={<LogOut />} className="hover:bg-red-500/10 hover:text-red-300" />
@@ -313,6 +322,13 @@ export function AppShell() {
         </div>
 
         <div ref={contenidoRef} id="contenido" className="flex h-[var(--av)] min-w-0 max-w-full flex-1 flex-col overflow-y-auto overflow-x-clip">
+          {/* Para teclado y lectores de pantalla: saltea el menú y va directo al contenido. */}
+          <a
+            href="#contenido-principal"
+            className="sr-only rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100]"
+          >
+            Saltar al contenido
+          </a>
           {/* Barra superior escritorio */}
           <header className="sticky top-0 z-30 hidden h-14 items-center gap-4 border-b border-border/70 bg-background/80 px-6 backdrop-blur-md md:flex lg:px-8">
             <nav className="flex min-w-0 items-center gap-1.5 text-[13px]" aria-label="Ubicación">
@@ -336,6 +352,18 @@ export function AppShell() {
               </button>
               <Notificaciones />
               <LiveClock />
+              <MenuCuenta>
+                <button
+                  type="button"
+                  aria-label="Mi cuenta: perfil, configuración, ayuda y salir"
+                  className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-sm transition-colors hover:bg-muted"
+                >
+                  <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-primary/12 font-mono text-[11px] font-semibold text-primary ring-1 ring-primary/25">
+                    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="size-full object-cover" /> : initials}
+                  </span>
+                  <span className="hidden max-w-[10rem] truncate font-medium xl:inline">{displayName.split(" ")[0]}</span>
+                </button>
+              </MenuCuenta>
             </div>
           </header>
 
@@ -348,19 +376,21 @@ export function AppShell() {
                   <ScanLine className="size-4" />
                 </Button>
                 <Notificaciones />
-                <Button size="icon" variant="ghost" className="size-9" onClick={toggle} aria-label="Cambiar tema">
-                  {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-                </Button>
-                <Link to="/perfil" aria-label="Mi perfil" className="grid size-9 place-items-center rounded-md hover:bg-muted">
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <UserRound className="size-4" />
-                  )}
-                </Link>
-                <Button size="icon" variant="ghost" className="size-9 text-destructive" onClick={handleSignOut} aria-label="Salir">
-                  <LogOut className="size-4" />
-                </Button>
+                <MenuCuenta>
+                  <button
+                    type="button"
+                    aria-label="Mi cuenta: perfil, configuración, ayuda y salir"
+                    className="grid size-9 place-items-center rounded-md hover:bg-muted"
+                  >
+                    {profile?.avatar_url ? (
+                      <img src={profile.avatar_url} alt="" className="size-7 rounded-full object-cover" />
+                    ) : (
+                      <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-mono text-[10px] font-semibold text-primary">
+                        {initials}
+                      </span>
+                    )}
+                  </button>
+                </MenuCuenta>
               </div>
             </div>
             <nav className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 pb-2.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -382,7 +412,7 @@ export function AppShell() {
             </nav>
           </header>
 
-          <main className="page-content min-w-0 flex-1 overflow-x-clip px-3 py-3.5 sm:px-4 md:px-6 md:py-5 lg:px-7">
+          <main id="contenido-principal" tabIndex={-1} className="page-content min-w-0 flex-1 overflow-x-clip px-3 py-3.5 outline-none sm:px-4 md:px-6 md:py-5 lg:px-7">
             {/* El cambio de pantalla lo anima el navegador (View Transitions); sin soporte, cambia directo. */}
             <div key={pathname} className="pantalla">
               <Outlet />
@@ -475,6 +505,8 @@ export function PageHeader({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const item = NAV.find((n) => pathname.startsWith(n.to));
   const Icon = item?.icon;
+  // En el propio Centro de ayuda no hace falta el botón.
+  const tema = pathname.startsWith("/ayuda") ? null : temaDeRuta(pathname);
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="flex min-w-0 items-start gap-3.5 sm:flex-[1_1_20rem]">
@@ -485,7 +517,20 @@ export function PageHeader({
         )}
         <div className="min-w-0 space-y-1">
           <p className="eyebrow">{eyebrow ?? item?.hint ?? marca.nombre}</p>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-[1.4rem]">{title}</h1>
+          <h1 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight sm:text-[1.4rem]">
+            {title}
+            {tema && (
+              <Link
+                to="/ayuda"
+                search={{ tema }}
+                aria-label="Ayuda de esta pantalla"
+                title="Ayuda de esta pantalla"
+                className="grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+              >
+                <CircleHelp className="size-4" />
+              </Link>
+            )}
+          </h1>
           {description ? (
             <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{description}</p>
           ) : null}

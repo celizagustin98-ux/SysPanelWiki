@@ -1116,3 +1116,34 @@
     transform: scaleY(0);
   }
 }
+
+/* ── Accesibilidad (Mi cuenta → Accesibilidad) ── */
+/* Texto más grande: todo el sistema usa rem, así que escala junto. */
+html.a11y-texto {
+  font-size: 112.5%;
+}
+/* Alto contraste: textos secundarios y bordes más marcados. */
+html.a11y-contraste {
+  --muted-foreground: oklch(0.34 0.016 250);
+  --border: oklch(0.72 0.01 240);
+  --input: oklch(0.66 0.012 240);
+}
+html.a11y-contraste.dark {
+  --muted-foreground: oklch(0.87 0.01 250);
+  --border: oklch(1 0 0 / 28%);
+  --input: oklch(1 0 0 / 34%);
+}
+/* Sin animaciones: lo mismo que "reducir movimiento" del sistema operativo, pero elegido por la persona. */
+html.a11y-quieto *,
+html.a11y-quieto *::before,
+html.a11y-quieto *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html.a11y-quieto ::view-transition-group(*),
+html.a11y-quieto ::view-transition-old(*),
+html.a11y-quieto ::view-transition-new(*) {
+  animation: none !important;
+}
