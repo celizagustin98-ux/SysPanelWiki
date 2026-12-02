@@ -317,6 +317,28 @@ async function calcularAlertas(userId: string): Promise<Alerta[]> {
     });
   }
 
+  const paraLeer = await seguro(() =>
+    query<{ title: string }>(
+      `select d.title from wiki_docs d
+         left join wiki_lecturas l on l.doc_id = d.id and l.user_id = $1
+        where d.lectura_obligatoria
+          and (d.obligatorio_roles is null or cardinality(d.obligatorio_roles) = 0
+               or exists (select 1 from user_roles ur where ur.user_id = $1 and ur.role::text = any(d.obligatorio_roles)))
+          and (l.version is null or l.version < d.version)
+        order by d.title limit 8`,
+      [userId],
+    ),
+  );
+  if (paraLeer?.rows.length)
+    alertas.push({
+      id: "instructivos-leer",
+      tipo: "doc",
+      tono: "warn",
+      titulo: `${paraLeer.rows.length} instructivo${paraLeer.rows.length === 1 ? "" : "s"} para leer`,
+      cuerpo: paraLeer.rows.map((d) => d.title).join(", "),
+      link: "/instructivos",
+    });
+
   const claves = await seguro(() =>
     query<{ servicio: string }>(
       `select servicio from credenciales

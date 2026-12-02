@@ -1029,7 +1029,10 @@ async function handleInstructivoPdf(req, res) {
       sendJson(res, 400, { error: "Falta el id del adjunto" });
       return true;
     }
-    const row = await one(`select id, file_name, file_path from wiki_attachments where id = $1`, [id]);
+    // El id puede ser el adjunto actual o una versión anterior del PDF.
+    const row =
+      (await one(`select id, file_name, file_path from wiki_attachments where id = $1`, [id])) ||
+      (await one(`select id, file_name, file_path from wiki_versiones where id = $1`, [id]).catch(() => null));
     if (!row) {
       sendJson(res, 404, { error: "Adjunto inexistente" });
       return true;

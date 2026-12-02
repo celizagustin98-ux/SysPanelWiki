@@ -2953,6 +2953,190 @@ export const apiRpc = createServerFn({ method: "POST" })
       claveIntentos.delete(key);
       return { data: { ok: true }, error: null };
     }
+    if (data.name === "instructivo_nueva_version" || data.name === "instructivo_restaurar_version") {
+      // Nuevo PDF de un instructivo: el anterior queda guardado como versión (no se borra) y la lectura
+      // de los obligatorios vuelve a quedar pendiente (se compara la versión leída con la actual).
+      if (!(await hasModulePermission(session.user.id, "instructivos", "editar")))
+        throw new Error("Tu rol no puede editar instructivos");
+      const a = data.args ?? {};
+      const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]);
+      let docId = String(a._id ?? "");
+      let archivo: { file_name: string; file_path: string; file_size: number | null };
+      let cambios = String(a._cambios ?? "").trim().slice(0, 500) || null;
+      if (data.name === "instructivo_restaurar_version") {
+        const v = await one<{ doc_id: string; version: number; file_name: string; file_path: string; file_size: number | null }>(
+          `select doc_id, version, file_name, file_path, file_size from wiki_versiones where id = $1`,
+          [String(a._version_id ?? "")],
+        );
+        if (!v) throw new Error("Esa versión ya no existe");
+        docId = v.doc_id;
+        archivo = { file_name: v.file_name, file_path: v.file_path, file_size: v.file_size };
+        cambios = `Se volvió a la versión ${v.version}`;
+      } else {
+        const path = String(a._file_path ?? "");
+        if (!path || path.includes("..")) throw new Error("Archivo inválido");
+        archivo = { file_name: String(a._file_name ?? "instructivo.pdf").slice(0, 200), file_path: path, file_size: Number(a._file_size) || null };
+      }
+      if (!/^[0-9a-f-]{36}$/i.test(docId)) throw new Error("Instructivo inválido");
+      const client = await pool.connect();
+      let version = 1;
+      try {
+        await client.query("begin");
+        const doc = (await client.query<{ version: number }>(`select version from wiki_docs where id = $1 for update`, [docId])).rows[0];
+        if (!doc) throw new Error("Instructivo inexistente");
+        const actual = (
+          await client.query<{ id: string; file_name: string; file_path: string; file_size: number | null; created_at: string; created_by: string | null }>(
+            `select id, file_name, file_path, file_size, created_at, created_by from wiki_attachments where doc_id = $1 order by created_at desc limit 1`,
+            [docId],
+          )
+        ).rows[0];
+        // Instructivos de antes de las versiones: el PDF actual queda registrado como su versión.
+        if (actual)
+          await client.query(
+            `insert into wiki_versiones (doc_id, version, file_name, file_path, file_size, cambios, subido_por, created_at)
+             values ($1, $2, $3, $4, $5, 'Versión inicial', $6, $7) on conflict (doc_id, version) do nothing`,
+            [docId, doc.version, actual.file_name, actual.file_path, actual.file_size, actual.created_by, actual.created_at],
+          );
+        version = actual ? doc.version + 1 : doc.version;
+        await client.query(
+          `insert into wiki_versiones (doc_id, version, file_name, file_path, file_size, cambios, subido_por, subido_por_nombre)
+           values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (doc_id, version) do update set file_name = excluded.file_name, file_path = excluded.file_path, file_size = excluded.file_size, cambios = excluded.cambios`,
+          [docId, version, archivo.file_name, archivo.file_path, archivo.file_size, cambios, session.user.id, actor?.full_name ?? ""],
+        );
+        if (actual)
+          await client.query(`update wiki_attachments set file_name = $2, file_path = $3, file_size = $4 where id = $1`, [
+            actual.id,
+            archivo.file_name,
+            archivo.file_path,
+            archivo.file_size,
+          ]);
+        else
+          await client.query(`insert into wiki_attachments (doc_id, file_name, file_path, file_size, created_by) values ($1, $2, $3, $4, $5)`, [
+            docId,
+            archivo.file_name,
+            archivo.file_path,
+            archivo.file_size,
+            session.user.id,
+          ]);
+        await client.query(`update wiki_docs set version = $2, updated_at = now() where id = $1`, [docId, version]);
+        await client.query("commit");
+      } catch (e) {
+        await client.query("rollback").catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+      const doc = await one<Record<string, unknown>>(`select * from wiki_docs where id = $1`, [docId]);
+      if (doc) await writeAudit(session.user.id, "wiki_docs", "editar", [doc], { version, cambios });
+      const adj = await one<{ id: string }>(`select id from wiki_attachments where doc_id = $1 order by created_at desc limit 1`, [docId]);
+      return { data: { version, adjunto: adj?.id ?? null }, error: null };
+    }
+    if (data.name === "instructivo_detalle") {
+      // Versiones, lecturas y tickets donde se usó un instructivo (panel lateral del visor).
+      if (!(await hasModulePermission(session.user.id, "instructivos", "ver")))
+        throw new Error("Tu rol no tiene permiso en Instructivos");
+      const id = String(data.args?._id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Instructivo inválido");
+      const doc = await one<{ version: number; lectura_obligatoria: boolean; obligatorio_roles: string[] | null }>(
+        `select version, lectura_obligatoria, obligatorio_roles from wiki_docs where id = $1`,
+        [id],
+      );
+      if (!doc) throw new Error("Instructivo inexistente");
+      const editor = await hasModulePermission(session.user.id, "instructivos", "editar");
+      const [versiones, lecturas, mia, tickets] = await Promise.all([
+        query(
+          `select id, version, file_name, file_size, cambios, subido_por_nombre, created_at from wiki_versiones where doc_id = $1 order by version desc limit 30`,
+          [id],
+        ),
+        query<{ user_id: string; full_name: string; version: number; leido_at: string }>(
+          `select l.user_id, p.full_name, l.version, l.leido_at from wiki_lecturas l join profiles p on p.id = l.user_id where l.doc_id = $1 order by l.leido_at desc`,
+          [id],
+        ),
+        one<{ version: number; leido_at: string }>(`select version, leido_at from wiki_lecturas where doc_id = $1 and user_id = $2`, [id, session.user.id]),
+        query(
+          `select t.id, t.numero, t.titulo, t.estado, t.updated_at from tarea_instructivos ti join tareas t on t.id = ti.tarea_id
+            where ti.doc_id = $1 order by t.updated_at desc limit 20`,
+          [id],
+        ).catch(() => ({ rows: [] })),
+      ]);
+      // Quiénes tienen que leerlo (obligatorio): activos con acceso a Instructivos y, si hay, del rol elegido.
+      let faltan: { id: string; full_name: string }[] = [];
+      let total = 0;
+      if (doc.lectura_obligatoria) {
+        const deben = (
+          await query<{ id: string; full_name: string }>(
+            `select distinct p.id, p.full_name from profiles p
+               join app_users u on u.id = p.id
+               join user_roles ur on ur.user_id = p.id
+              where coalesce(u.activo, true)
+                and (ur.role::text = 'administrador' or exists (select 1 from role_permissions rp where rp.role::text = ur.role::text and rp.modulo = 'instructivos' and rp.can_view))
+                and ($1::text[] is null or cardinality($1::text[]) = 0 or ur.role::text = any($1::text[]))
+              order by p.full_name`,
+            [doc.obligatorio_roles],
+          )
+        ).rows;
+        total = deben.length;
+        const alDia = new Set(lecturas.rows.filter((l) => l.version >= doc.version).map((l) => l.user_id));
+        faltan = deben.filter((d) => !alDia.has(d.id));
+      }
+      return {
+        data: {
+          version: doc.version,
+          obligatoria: doc.lectura_obligatoria,
+          roles: doc.obligatorio_roles ?? [],
+          versiones: versiones.rows,
+          mia: mia ? { version: mia.version, leido_at: mia.leido_at, al_dia: mia.version >= doc.version } : null,
+          leidos: lecturas.rows.filter((l) => l.version >= doc.version).length,
+          total,
+          // La lista de nombres solo la ven quienes editan.
+          lecturas: editor ? lecturas.rows.map((l) => ({ ...l, al_dia: l.version >= doc.version })) : [],
+          faltan: editor ? faltan : [],
+          faltanCantidad: faltan.length,
+          tickets: tickets.rows,
+        },
+        error: null,
+      };
+    }
+    if (data.name === "marcar_leido_instructivo") {
+      if (!(await hasModulePermission(session.user.id, "instructivos", "ver")))
+        throw new Error("Tu rol no tiene permiso en Instructivos");
+      const id = String(data.args?._id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Instructivo inválido");
+      await query(
+        `insert into wiki_lecturas (doc_id, user_id, version, leido_at)
+         select id, $2, version, now() from wiki_docs where id = $1
+         on conflict (doc_id, user_id) do update set version = excluded.version, leido_at = now()`,
+        [id, session.user.id],
+      );
+      return { data: { ok: true }, error: null };
+    }
+    if (data.name === "configurar_lectura_instructivo") {
+      if (!(await hasModulePermission(session.user.id, "instructivos", "editar")))
+        throw new Error("Tu rol no puede editar instructivos");
+      const id = String(data.args?._id ?? "");
+      const roles = (Array.isArray(data.args?._roles) ? data.args._roles : []).map((r: unknown) => String(r).slice(0, 40)).slice(0, 20);
+      await query(`update wiki_docs set lectura_obligatoria = $2, obligatorio_roles = $3 where id = $1`, [
+        id,
+        !!data.args?._obligatoria,
+        roles.length ? roles : null,
+      ]);
+      return { data: { ok: true }, error: null };
+    }
+    if (data.name === "instructivos_para_leer") {
+      // Obligatorios que la persona todavía no leyó (o leyó una versión anterior).
+      if (!(await hasModulePermission(session.user.id, "instructivos", "ver"))) return { data: [], error: null };
+      const rol = await getUserRole(session.user.id);
+      const r = await query(
+        `select d.id, d.title, d.version, l.version as leida
+           from wiki_docs d left join wiki_lecturas l on l.doc_id = d.id and l.user_id = $1
+          where d.lectura_obligatoria
+            and (d.obligatorio_roles is null or cardinality(d.obligatorio_roles) = 0 or $2 = any(d.obligatorio_roles))
+            and (l.version is null or l.version < d.version)
+          order by d.title limit 50`,
+        [session.user.id, rol ?? ""],
+      );
+      return { data: r.rows, error: null };
+    }
     if (data.name === "registrar_vista_instructivo") {
       if (!(await hasModulePermission(session.user.id, "instructivos", "ver")))
         return { data: null, error: null };
