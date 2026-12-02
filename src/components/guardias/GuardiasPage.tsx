@@ -77,6 +77,7 @@ import {
 } from "@/components/guardias/domain";
 import { OperariosDialog } from "@/components/guardias/dialogs";
 import { HorarioSemanal, HorasExtras, useHorasExtras } from "@/components/guardias/Horarios";
+import { HorasPeriodo } from "@/components/guardias/HorasPeriodo";
 import { useFeriados } from "@/lib/feriados";
 
 function asText(v: unknown, fallback = "") {
@@ -147,7 +148,7 @@ export function GuardiasPage() {
     queryFn: async () => {
       const { data, error } = await api
         .from("guardia_operarios")
-        .select("id, nombre, code, activo, orden")
+        .select("id, nombre, code, activo, orden, user_id")
         .order("orden");
       if (error) {
         return SEED_OPERARIOS.map((s, i) => ({
@@ -164,6 +165,7 @@ export function GuardiasPage() {
         code: asText(r.code, "?").trim() || "?",
         activo: r.activo !== false,
         orden: Number(r.orden) || 0,
+        user_id: r.user_id ?? null,
       })) as OperarioRow[];
       if (rows.length === 0) {
         await api.from("guardia_operarios").insert(
@@ -176,7 +178,7 @@ export function GuardiasPage() {
         );
         const again = await api
           .from("guardia_operarios")
-          .select("id, nombre, code, activo, orden")
+          .select("id, nombre, code, activo, orden, user_id")
           .order("orden");
         rows = ((again.data ?? []) as any[]).map((r, i) => ({
           id: asText(r.id, `tmp-${i}`),
@@ -184,6 +186,7 @@ export function GuardiasPage() {
           code: asText(r.code, "?").trim() || "?",
           activo: r.activo !== false,
           orden: Number(r.orden) || 0,
+        user_id: r.user_id ?? null,
         })) as OperarioRow[];
       }
       return rows.filter((r) => r.nombre);
@@ -499,6 +502,7 @@ export function GuardiasPage() {
         <div className="space-y-4">
           <HorarioSemanal operarios={operarios} canWrite={puedeEditarModulo} />
           <HorasExtras operarios={operarios} desde={period.desde} hasta={period.hasta} periodo={periodLabel(period.desde, period.hasta)} canWrite={canWrite} />
+          <HorasPeriodo operarios={operarios} guardias={periodGuardias} desde={period.desde} hasta={period.hasta} periodo={periodLabel(period.desde, period.hasta)} />
         </div>
       )}
 

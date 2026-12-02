@@ -821,12 +821,14 @@ export const apiMutate = createServerFn({ method: "POST" })
           )
         ).rows;
       }
-      if (table === "tareas") {
+      if (table === "tareas" || table === "guardia_intercambios") {
         const prevValues: unknown[] = [];
         const prevWhere = appendFilters(data.filters, prevValues);
         antes = (
           await query<Record<string, unknown>>(
-            `select id, asignado_a, estado from tareas${prevWhere}`,
+            table === "tareas"
+              ? `select id, asignado_a, estado from tareas${prevWhere}`
+              : `select id, estado from guardia_intercambios${prevWhere}`,
             prevValues,
           )
         ).rows;
@@ -835,7 +837,7 @@ export const apiMutate = createServerFn({ method: "POST" })
         `update ${table} set ${assignments.join(", ")}${where} returning *`,
         values,
       );
-      if (table === "tareas" || table === "sistema_actualizaciones")
+      if (table === "tareas" || table === "sistema_actualizaciones" || table === "guardia_intercambios")
         await notificarCambios(table, "update", session.user.id, result.rows, antes);
       if (table === "oficina_contactos")
         await registrarHistorialContactos(session.user.id, antes, result.rows);
@@ -871,7 +873,7 @@ export const apiMutate = createServerFn({ method: "POST" })
     await writeAudit(session.user.id, table, "crear", result.rows);
     if (table === "oficina_contactos")
       await registrarHistorialContactos(session.user.id, [], result.rows);
-    if (table === "tareas" || table === "tarea_comentarios")
+    if (table === "tareas" || table === "tarea_comentarios" || table === "guardia_intercambios")
       await notificarCambios(table, "insert", session.user.id, result.rows);
     const out = sanitizeRows(table, result.rows);
     return { data: out.length === 1 ? out[0] : out, error: null };

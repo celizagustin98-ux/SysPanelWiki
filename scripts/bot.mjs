@@ -102,6 +102,29 @@ export function iniciarBot({ one, query }) {
   }
 
   /** Claves que todavía no se avisaron (y las marca como avisadas). */
+  /** Usuario del sistema de un empleado de la planilla (vinculado a mano o por el mismo nombre en cualquier orden). */
+  async function usuarioDeOperario(nombre) {
+    const fijo = await one(`select user_id from guardia_operarios where upper(nombre) = upper($1) and user_id is not null limit 1`, [String(nombre ?? "")]).catch(() => null);
+    if (fijo?.user_id) return fijo.user_id;
+    const palabras = (t) =>
+      new Set(
+        String(t ?? "")
+          .normalize("NFD")
+          .replace(/[̀-ͯ]/g, "")
+          .toUpperCase()
+          .split(/[^A-Z0-9]+/)
+          .filter((w) => w.length > 1),
+      );
+    const buscadas = palabras(nombre);
+    if (buscadas.size < 2) return null;
+    const perfiles = (await query(`select id, full_name from profiles`).catch(() => ({ rows: [] }))).rows;
+    const c = perfiles.filter((p) => {
+      const w = palabras(p.full_name);
+      return [...buscadas].every((x) => w.has(x)) || (w.size > 1 && [...w].every((x) => buscadas.has(x)));
+    });
+    return c.length === 1 ? c[0].id : null;
+  }
+
   async function nuevas(evento, claves, texto = "") {
     if (!claves.length) return [];
     const r = await query(
@@ -243,6 +266,36 @@ export function iniciarBot({ one, query }) {
     if (enVentana(ahora, cfg.op.hora_guardia, 2)) {
       const g = await one(`select operador_nombre from guardias where desde::date = current_date and coalesce(notas,'') not ilike '%vacacion%' order by desde limit 1`).catch(() => null);
       await avisar("guardia_hoy", `guardia:${dia}`, g ? `🌙 <b>Guardia de esta noche</b>${SEP}   👤 <b>${esc(g.operador_nombre)}</b>\n   🕗 20:00 a 08:00` : `⚠️ <b>Guardia de esta noche</b>${SEP}   No hay nadie asignado.`);
+    }
+
+    // Aviso personal por privado a quien le toca la guardia esta noche y mañana a la noche
+    // (si su empleado de la planilla está vinculado a un usuario con Telegram).
+    if (cfg.eventos.has("guardia_personal") && enVentana(ahora, cfg.op.hora_guardia, 2)) {
+      const filas = (
+        await query(
+          `select operador_nombre, (desde::date - current_date) as dias from guardias
+            where desde::date in (current_date, current_date + 1) and coalesce(notas,'') not ilike '%vacacion%'`,
+        ).catch(() => ({ rows: [] }))
+      ).rows;
+      for (const g of filas) {
+        const uid = await usuarioDeOperario(g.operador_nombre);
+        if (!uid) continue;
+        const v = await one(`select telegram_id from telegram_vinculos where user_id = $1 and avisos_personales`, [uid]).catch(() => null);
+        if (!v?.telegram_id) continue;
+        const hoy = Number(g.dias) === 0;
+        const clave = `guardia-personal:${uid}:${dia}:${hoy ? 0 : 1}`;
+        const [ok] = await nuevas("guardia_personal", [clave], hoy ? "Guardia esta noche" : "Guardia mañana");
+        if (!ok) continue;
+        try {
+          await telegram("sendMessage", {
+            chat_id: v.telegram_id,
+            text: `🌙 <b>${hoy ? "Esta noche" : "Mañana a la noche"} estás de guardia</b>${SEP}   🕗 20:00 a 08:00${pie()}`,
+          });
+          await query(`update bot_envios set ok = true where clave = $1`, [clave]);
+        } catch (e) {
+          await query(`update bot_envios set ok = false, error = $2 where clave = $1`, [clave, String(e.message).slice(0, 300)]);
+        }
+      }
     }
 
     // Tickets.
