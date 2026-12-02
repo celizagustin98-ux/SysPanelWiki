@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AppAuditoriaRouteImport } from './routes/_app.auditoria'
+import { Route as AppAyudaRouteImport } from './routes/_app.ayuda'
 import { Route as AppConfiguracionRouteImport } from './routes/_app.configuracion'
 import { Route as AppCredencialesRouteImport } from './routes/_app.credenciales'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
@@ -51,6 +52,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const AppAuditoriaRoute = AppAuditoriaRouteImport.update({
   id: '/auditoria',
   path: '/auditoria',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAyudaRoute = AppAyudaRouteImport.update({
+  id: '/ayuda',
+  path: '/ayuda',
   getParentRoute: () => AppRoute,
 } as any)
 const AppConfiguracionRoute = AppConfiguracionRouteImport.update({
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/auditoria': typeof AppAuditoriaRoute
+  '/ayuda': typeof AppAyudaRoute
   '/configuracion': typeof AppConfiguracionRoute
   '/credenciales': typeof AppCredencialesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/auditoria': typeof AppAuditoriaRoute
+  '/ayuda': typeof AppAyudaRoute
   '/configuracion': typeof AppConfiguracionRoute
   '/credenciales': typeof AppCredencialesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_app/auditoria': typeof AppAuditoriaRoute
+  '/_app/ayuda': typeof AppAyudaRoute
   '/_app/configuracion': typeof AppConfiguracionRoute
   '/_app/credenciales': typeof AppCredencialesRoute
   '/_app/dashboard': typeof AppDashboardRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/auditoria'
+    | '/ayuda'
     | '/configuracion'
     | '/credenciales'
     | '/dashboard'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/auditoria'
+    | '/ayuda'
     | '/configuracion'
     | '/credenciales'
     | '/dashboard'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/_app/auditoria'
+    | '/_app/ayuda'
     | '/_app/configuracion'
     | '/_app/credenciales'
     | '/_app/dashboard'
@@ -293,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/auditoria'
       fullPath: '/auditoria'
       preLoaderRoute: typeof AppAuditoriaRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ayuda': {
+      id: '/_app/ayuda'
+      path: '/ayuda'
+      fullPath: '/ayuda'
+      preLoaderRoute: typeof AppAyudaRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/configuracion': {
@@ -398,6 +417,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAuditoriaRoute: typeof AppAuditoriaRoute
+  AppAyudaRoute: typeof AppAyudaRoute
   AppConfiguracionRoute: typeof AppConfiguracionRoute
   AppCredencialesRoute: typeof AppCredencialesRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -415,6 +435,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAuditoriaRoute: AppAuditoriaRoute,
+  AppAyudaRoute: AppAyudaRoute,
   AppConfiguracionRoute: AppConfiguracionRoute,
   AppCredencialesRoute: AppCredencialesRoute,
   AppDashboardRoute: AppDashboardRoute,

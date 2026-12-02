@@ -19,6 +19,7 @@ import { ThemeProvider } from "@/lib/theme";
 import { tituloConMarca, useMarca } from "@/lib/brand";
 import { ConfirmarHost } from "@/components/Confirmar";
 import { registrarPwa } from "@/lib/pwa";
+import { ACCESIBILIDAD_BOOT } from "@/lib/accesibilidad";
 import { BarraCarga } from "@/components/BarraCarga";
 
 function StatusFrame({
@@ -175,7 +176,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="es" className="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT + ACCESIBILIDAD_BOOT }} />
         <HeadContent />
       </head>
       <body>
