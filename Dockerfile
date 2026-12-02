@@ -19,12 +19,20 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3090 \
     FILE_STORAGE_DIR=/data/storage \
+    BACKUP_DIR_APP=/data/backups \
     ENABLE_WEB_UPDATES=false
 WORKDIR /app
+# Herramientas de PostgreSQL 16 (las de Debian son 15 y pg_dump no respalda un servidor más nuevo que él).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tini postgresql-client \
+ && apt-get install -y --no-install-recommends tini ca-certificates curl \
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-16 \
+ && apt-get purge -y curl && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /data/storage && chown -R node:node /data
+ && mkdir -p /data/storage /data/backups && chown -R node:node /data
 COPY --from=build --chown=node:node /app/package.json /app/build-info.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
@@ -34,7 +42,7 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --chown=node:node deploy/docker/entrypoint.sh /usr/local/bin/nodara-entrypoint
 RUN chmod +x /usr/local/bin/nodara-entrypoint
 USER node
-VOLUME ["/data/storage"]
+VOLUME ["/data/storage", "/data/backups"]
 EXPOSE 3090
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3090)+'/api/system/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

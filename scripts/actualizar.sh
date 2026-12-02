@@ -71,6 +71,17 @@ echo "  Servicio: ${SERVICIO:-no encontrado}"
 echo "  Usuario:  $DUENO"
 [[ -n "${DATABASE_URL:-}" ]] || { rojo "Falta DATABASE_URL (no está en .env ni en el servicio)"; exit 1; }
 
+# ── 0. Herramientas de respaldo (pg_dump y psql): los respaldos y la restauración desde el sistema las necesitan.
+if ! command -v pg_dump >/dev/null 2>&1 || ! command -v psql >/dev/null 2>&1; then
+  paso "Instalando las herramientas de respaldo (postgresql-client)"
+  if [[ $EUID -eq 0 ]] && command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y -qq postgresql-client >/dev/null && verde "  Listo." \
+      || amarillo "  No se pudieron instalar. Probá a mano: sudo apt install postgresql-client"
+  else
+    amarillo "  Faltan. Instalalas con: sudo apt install postgresql-client"
+  fi
+fi
+
 # ── 1. Backup de la base
 if $HACER_BACKUP; then
   paso "Backup de la base"

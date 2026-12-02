@@ -1,6 +1,6 @@
 {
   "name": "syswiki-panel",
-  "version": "1.25.2",
+  "version": "1.26.0",
   "private": true,
   "sideEffects": false,
   "type": "module",
