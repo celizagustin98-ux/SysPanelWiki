@@ -8,11 +8,13 @@ import {
   Download,
   Edit3,
   FileText,
+  Loader2,
   PackageCheck,
   PackageMinus,
   PackagePlus,
   PackageX,
   Plus,
+  Printer,
   Save,
   Search,
   ShoppingCart,
@@ -75,6 +77,7 @@ import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { abrirPdfPedido } from "@/lib/toner-pedido-pdf";
 import { cn } from "@/lib/utils";
+import { imprimirEtiquetasToner } from "@/lib/etiquetas-toner";
 import { StatTile } from "@/components/StatTile";
 
 export const Route = createFileRoute("/_app/toners")({
@@ -1070,92 +1073,201 @@ function GenerarCodigosDialog({
   setGenerados: (v: string[]) => void;
   generar: ReturnType<typeof useMutation<string[], Error, { modelo_id: string; cantidad: number }>>;
 }) {
+  const [cantidad, setCantidad] = useState(1);
+  const [busca, setBusca] = useState("");
   const modeloSeleccionado = modelos.find((m) => m.id === modeloSel);
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
       setModeloSel("");
       setGenerados([]);
+      setCantidad(1);
+      setBusca("");
       generar.reset();
     }
   };
+  const codigo = (m: Modelo, n: number) => `${m.prefijo} ${String(n).padStart(3, "0")}`;
+  const visibles = modelos.filter((m) =>
+    `${m.nombre} ${m.marca ?? ""} ${m.prefijo}`.toLowerCase().includes(busca.trim().toLowerCase()),
+  );
+  const cant = Math.min(Math.max(Math.round(cantidad) || 1, 1), 200);
+  const etiquetas = generados.map((c) => ({ codigo: c, modelo: modeloSeleccionado?.nombre ?? "" }));
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-2xl">
         {generados.length > 0 ? (
           <>
             <DialogHeader>
-              <DialogTitle>Códigos generados</DialogTitle>
-              <DialogDescription>{modeloSeleccionado?.nombre}</DialogDescription>
+              <DialogTitle>
+                {generados.length} código{generados.length === 1 ? "" : "s"} generado
+                {generados.length === 1 ? "" : "s"}
+              </DialogTitle>
+              <DialogDescription>
+                {modeloSeleccionado?.nombre} · imprimí las etiquetas y pegá una en cada tóner.
+              </DialogDescription>
             </DialogHeader>
-            <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
-              {generados.map((c, i) => (
-                <div
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {generados.map((c) => (
+                <span
                   key={c}
-                  className="flex justify-between rounded-md bg-muted/40 px-2 py-1.5 font-mono text-sm"
+                  className="rounded-md border border-border/70 bg-muted/40 px-2 py-1.5 text-center font-mono text-sm"
                 >
-                  <span className="text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
                   {c}
-                </div>
+                </span>
               ))}
             </div>
-            <div className="flex justify-end gap-2">
+            <DialogFooter className="gap-2 sm:justify-between">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 onClick={() => {
-                  navigator.clipboard.writeText(generados.join("\n"));
+                  void navigator.clipboard.writeText(generados.join("\n"));
                   toast.success("Copiado");
                 }}
               >
                 <Copy className="size-4" /> Copiar
               </Button>
-              <Button type="button" onClick={() => handleOpenChange(false)}>
-                Listo
-              </Button>
-            </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void imprimirEtiquetasToner(etiquetas, "rollo")}
+                >
+                  <Printer className="size-4" /> Rollo
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void imprimirEtiquetasToner(etiquetas, "a4")}
+                >
+                  <Printer className="size-4" /> Hoja A4
+                </Button>
+                <Button type="button" onClick={() => handleOpenChange(false)}>
+                  Listo
+                </Button>
+              </div>
+            </DialogFooter>
           </>
         ) : (
-          <>
+          <form
+            className="grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!modeloSeleccionado) return toast.error("Elegí el modelo");
+              generar.mutate({ modelo_id: modeloSeleccionado.id, cantidad: cant });
+            }}
+          >
             <DialogHeader>
-              <DialogTitle>Generar códigos</DialogTitle>
+              <DialogTitle>Generar códigos de etiqueta</DialogTitle>
+              <DialogDescription>
+                Elegí el modelo y cuántas etiquetas necesitás. Cada código sigue la numeración del
+                modelo.
+              </DialogDescription>
             </DialogHeader>
-            <form
-              className="grid gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const fd = new FormData(e.currentTarget);
-                const cantidad = Number(fd.get("cantidad") || 1);
-                if (!modeloSel) return toast.error("Elegí modelo");
-                generar.mutate({ modelo_id: modeloSel, cantidad });
-              }}
-            >
-              <div className="space-y-1.5">
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <Label>Modelo</Label>
-                <Select value={modeloSel} onValueChange={setModeloSel}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modelos.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.nombre} · próximo {m.correlativo + 1}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {modelos.length > 8 && (
+                  <Input
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Buscar modelo…"
+                    className="h-8 w-48 text-xs"
+                  />
+                )}
               </div>
+              <div className="grid max-h-[min(28vh,320px)] grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:max-h-[min(40vh,320px)] sm:grid-cols-3">
+                {visibles.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setModeloSel(m.id)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                      m.id === modeloSel
+                        ? "border-primary bg-primary/10 ring-1 ring-primary"
+                        : "border-border hover:bg-muted/50",
+                    )}
+                  >
+                    <p className="truncate text-sm font-medium">{m.nombre}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      sigue <span className="font-mono">{codigo(m, m.correlativo + 1)}</span> · hay{" "}
+                      {m.stock}
+                    </p>
+                  </button>
+                ))}
+                {visibles.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No hay modelos con ese nombre.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[auto_1fr] sm:items-end">
               <div className="space-y-1.5">
-                <Label>Cantidad</Label>
-                <Input type="number" name="cantidad" min={1} max={200} defaultValue={1} />
+                <Label htmlFor="cant-codigos">Cantidad</Label>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    id="cant-codigos"
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={cantidad}
+                    onChange={(e) => setCantidad(Number(e.target.value))}
+                    className="w-24"
+                  />
+                  {[1, 5, 10, 20].map((n) => (
+                    <Button
+                      key={n}
+                      type="button"
+                      size="sm"
+                      variant={cant === n ? "secondary" : "outline"}
+                      className="h-9 px-3"
+                      onClick={() => setCantidad(n)}
+                    >
+                      {n}
+                    </Button>
+                  ))}
+                </div>
               </div>
-              <DialogFooter>
-                <Button type="submit" disabled={generar.isPending}>
-                  {generar.isPending ? "…" : "Generar"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </>
+              <p className="rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground sm:text-right">
+                {modeloSeleccionado ? (
+                  <>
+                    Se generan{" "}
+                    <span className="font-mono text-foreground">
+                      {codigo(modeloSeleccionado, modeloSeleccionado.correlativo + 1)}
+                    </span>
+                    {cant > 1 && (
+                      <>
+                        {" "}
+                        al{" "}
+                        <span className="font-mono text-foreground">
+                          {codigo(modeloSeleccionado, modeloSeleccionado.correlativo + cant)}
+                        </span>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  "Elegí un modelo para ver los códigos"
+                )}
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={generar.isPending || !modeloSeleccionado}>
+                {generar.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Wand2 className="size-4" />
+                )}
+                Generar {cant} código{cant === 1 ? "" : "s"}
+              </Button>
+            </DialogFooter>
+          </form>
         )}
       </DialogContent>
     </Dialog>

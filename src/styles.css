@@ -1040,24 +1040,27 @@
   }
 }
 
-/* ── Cambio de pantalla con View Transitions: fundido corto, solo el contenido (el menú queda quieto). ── */
+/* ── Cambio de pantalla con View Transitions: solo el contenido (el menú queda quieto).
+   La pantalla vieja se va en el acto y el tamaño no se anima: si las dos se ven a la vez
+   (o se estiran al nuevo alto) los textos de un módulo se superponen con los del otro. ── */
 .pantalla {
   view-transition-name: pantalla;
 }
 ::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-group(pantalla) {
   animation: none;
 }
 ::view-transition-old(pantalla) {
-  animation: vt-sale 120ms ease-out both;
+  display: none;
 }
 ::view-transition-new(pantalla) {
-  animation: vt-entra 180ms var(--ease-out-expo) both;
-}
-@keyframes vt-sale {
-  to {
-    opacity: 0;
-  }
+  animation: vt-entra 160ms var(--ease-out-expo) both;
+  /* Sin estirar la captura nueva al tamaño de la vieja. */
+  height: 100%;
+  width: 100%;
+  object-fit: none;
+  object-position: top left;
 }
 @keyframes vt-entra {
   from {
