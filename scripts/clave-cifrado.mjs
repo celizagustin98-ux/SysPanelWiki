@@ -127,6 +127,7 @@ export function textoCopiaClave(nombreSistema = "Nodara") {
 // ── Recifrado: pasa a la clave propia lo que quedó guardado con la clave provisoria (o en texto plano). ──
 const COLUMNAS = [
   { tabla: "credenciales", columnas: ["secreto"] },
+  { tabla: "credenciales_historial", columnas: ["secreto_anterior"] },
   { tabla: "oficina_contactos", columnas: ["secreto"] },
   { tabla: "oficina_contactos_historial", columnas: ["antes", "despues"], donde: "cifrado" },
 ];

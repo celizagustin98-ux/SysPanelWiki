@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { ExternalLink, Lock, Pencil, Plus, Search, ShieldCheck, Trash2, Wand2, KeyRound } from "lucide-react";
+import { HistorialCredencial } from "@/components/credenciales/HistorialCredencial";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
@@ -74,6 +75,20 @@ type Cred = {
   roles_permitidos?: string[] | null;
   responsable_id?: string | null;
   rotar_cada_dias?: number | null;
+  vence_el?: string | Date | null;
+};
+
+/** Días que faltan para que venza (negativo = ya venció). La base puede mandar la fecha como texto o Date. */
+function diasParaVencer(v?: string | Date | null) {
+  if (!v) return null;
+  const d = typeof v === "string" && v.length >= 10 ? new Date(`${v.slice(0, 10)}T00:00:00`) : new Date(v);
+  const dia = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((dia - new Date(new Date().toDateString()).getTime()) / 86_400_000);
+}
+const aInputFecha = (v?: string | Date | null) => {
+  if (!v) return "";
+  if (typeof v === "string") return v.slice(0, 10);
+  return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`;
 };
 
 const ROTACION = [
@@ -141,7 +156,7 @@ function CredencialesPage() {
   const claves = useSecretos();
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState("todas");
-  const [problema, setProblema] = useState<"todos" | "repetidas" | "debiles" | "viejas">("todos");
+  const [problema, setProblema] = useState<"todos" | "repetidas" | "debiles" | "viejas" | "vencen">("todos");
   const [aEliminar, setAEliminar] = useState<Cred | null>(null);
   const { data: roles = [] } = useRoles();
   const nombreRol = (clave: string) => roles.find((r) => r.clave === clave)?.nombre ?? clave;
@@ -162,6 +177,10 @@ function CredencialesPage() {
     repetidas: salud.filter((x) => x.repetida > 0).length,
     debiles: salud.filter((x) => x.debil).length,
     viejas: salud.filter((x) => x.dias >= DIAS_CLAVE_VIEJA).length,
+    vencen: data.filter((c) => {
+      const d = diasParaVencer(c.vence_el);
+      return d !== null && d <= 15;
+    }).length,
   };
 
   const categorias = useMemo(() => {
@@ -178,7 +197,8 @@ function CredencialesPage() {
         (problema === "todos" ||
           (problema === "repetidas" && (saludDe.get(c.id)?.repetida ?? 0) > 0) ||
           (problema === "debiles" && !!saludDe.get(c.id)?.debil) ||
-          (problema === "viejas" && (saludDe.get(c.id)?.dias ?? 0) >= DIAS_CLAVE_VIEJA)) &&
+          (problema === "viejas" && (saludDe.get(c.id)?.dias ?? 0) >= DIAS_CLAVE_VIEJA) ||
+          (problema === "vencen" && (diasParaVencer(c.vence_el) ?? 999) <= 15)) &&
         (!term ||
           [c.servicio, c.categoria, c.usuario, c.ip, c.url, c.notas]
             .filter(Boolean)
@@ -248,7 +268,7 @@ function CredencialesPage() {
         />
       </div>
 
-      {(conteo.repetidas > 0 || conteo.debiles > 0 || conteo.viejas > 0) && (
+      {(conteo.repetidas > 0 || conteo.debiles > 0 || conteo.viejas > 0 || conteo.vencen > 0) && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/35 bg-warn/8 px-3 py-2 text-sm">
           <ShieldCheck className="size-4 text-warn" />
           <span className="font-medium">Revisá estas claves:</span>
@@ -257,6 +277,7 @@ function CredencialesPage() {
               ["repetidas", `${conteo.repetidas} repetida${conteo.repetidas === 1 ? "" : "s"}`, conteo.repetidas],
               ["debiles", `${conteo.debiles} débil${conteo.debiles === 1 ? "" : "es"}`, conteo.debiles],
               ["viejas", `${conteo.viejas} sin cambiar hace más de un año`, conteo.viejas],
+              ["vencen", `${conteo.vencen} vencida${conteo.vencen === 1 ? "" : "s"} o por vencer`, conteo.vencen],
             ] as const
           )
             .filter(([, , n]) => n > 0)
@@ -314,7 +335,7 @@ function CredencialesPage() {
                       )}
                     </p>
                     {c.notas && <p className="max-w-[260px] truncate text-[11px] text-muted-foreground" title={c.notas}>{c.notas}</p>}
-                    <AvisosClave s={saludDe.get(c.id)} rotar={c.rotar_cada_dias} />
+                    <AvisosClave s={saludDe.get(c.id)} rotar={c.rotar_cada_dias} vence={c.vence_el} />
                   </td>
                   <td className="hidden px-3 py-2.5 md:table-cell">
                     <Badge variant="secondary" className="capitalize">{c.categoria}</Badge>
@@ -365,6 +386,7 @@ function CredencialesPage() {
                     {c.updated_at ? new Date(c.updated_at).toLocaleDateString("es-AR") : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                    <HistorialCredencial id={c.id} servicio={c.servicio} puedeEditar={puedeEditar} onCambio={refrescar} />
                     {puedeEditar && <CredDialog userId={user?.id} existing={c} categorias={categorias.map(([x]) => x)} onDone={refrescar} />}
                     {puedeEliminar && (
                       <Button size="icon" variant="ghost" className="size-8" aria-label="Eliminar" onClick={() => setAEliminar(c)}>
@@ -406,9 +428,13 @@ function CredencialesPage() {
 }
 
 /** Repetida, débil o sin cambiar hace mucho: avisos debajo del nombre del servicio. */
-function AvisosClave({ s, rotar }: { s?: Salud; rotar?: number | null }) {
-  if (!s) return null;
+function AvisosClave({ s, rotar, vence }: { s?: Salud; rotar?: number | null; vence?: string | Date | null }) {
+  const dv = diasParaVencer(vence);
+  const vencimiento =
+    dv === null ? null : dv < 0 ? `Venció hace ${-dv} d` : dv === 0 ? "Vence hoy" : dv <= 30 ? `Vence en ${dv} d` : null;
+  if (!s) return vencimiento ? <p className="mt-0.5 text-[10.5px] font-medium text-crit">{vencimiento}</p> : null;
   const avisos: string[] = [];
+  if (vencimiento) avisos.push(vencimiento);
   if (rotar && s.dias >= rotar) avisos.push("Toca cambiarla");
   if (s.repetida > 0) avisos.push(`Repetida en ${s.repetida} más`);
   if (s.debil) avisos.push("Débil");
@@ -436,6 +462,7 @@ function CredDialog({
   const { data: perfiles = [] } = usePerfiles();
   const [responsable, setResponsable] = useState(existing?.responsable_id ?? "none");
   const [rotar, setRotar] = useState(existing?.rotar_cada_dias ? String(existing.rotar_cada_dias) : "none");
+  const [vence, setVence] = useState(aInputFecha(existing?.vence_el));
   const generar = async () => {
     const c = generarClave();
     if (claveRef.current) claveRef.current.value = c;
@@ -455,6 +482,7 @@ function CredDialog({
           setPermitidos(existing?.roles_permitidos ?? []);
           setResponsable(existing?.responsable_id ?? "none");
           setRotar(existing?.rotar_cada_dias ? String(existing.rotar_cada_dias) : "none");
+          setVence(aInputFecha(existing?.vence_el));
         }
       }}
     >
@@ -489,6 +517,7 @@ function CredDialog({
               roles_permitidos: permitidos.length ? permitidos : null,
               responsable_id: responsable === "none" ? null : responsable,
               rotar_cada_dias: rotar === "none" ? null : Number(rotar),
+              vence_el: vence || null,
               created_by: userId ?? null,
             };
             if (isEdit) {
@@ -604,7 +633,19 @@ function CredDialog({
                 </SelectContent>
               </Select>
             </div>
-            <p className="col-span-2 text-[11px] text-muted-foreground">Cuando toque cambiarla, el responsable recibe el aviso en sus notificaciones.</p>
+            <div className="col-span-2 space-y-1.5">
+              <Label>Vence el (opcional)</Label>
+              <Input
+                type="date"
+                value={vence}
+                onChange={(e) => setVence(e.target.value)}
+                className="[color-scheme:light] dark:[color-scheme:dark]"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Para cuentas, certificados o licencias que caducan. Avisa 15 días antes.
+              </p>
+            </div>
+            <p className="col-span-2 text-[11px] text-muted-foreground">Cuando toque cambiarla o esté por vencer, el responsable recibe el aviso en sus notificaciones.</p>
           </div>
           <DialogFooter>
             <Button type="submit">{isEdit ? "Guardar cambios" : "Guardar"}</Button>

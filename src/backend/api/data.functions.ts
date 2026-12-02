@@ -246,15 +246,23 @@ async function writeAudit(
   );
 }
 
+/** Acceso compartido vigente (no revocado y sin vencer) de una persona a una credencial. */
+const ACCESO_VIGENTE = (credCol: string, userParam: string) =>
+  `exists (select 1 from credencial_accesos a where a.credencial_id = ${credCol} and a.user_id = ${userParam} and a.revocado_at is null and (a.hasta is null or a.hasta > now()))`;
+
 /**
- * Credenciales limitadas a ciertos roles: el resto no las ve, no las revela ni las edita.
+ * Credenciales limitadas a ciertos roles: el resto no las ve, no las revela ni las edita,
+ * salvo que se la hayan compartido (con o sin vencimiento).
  * Vacío = todos los roles con permiso en Credenciales. El administrador ve todas.
  */
 async function filtroRolCredenciales(userId: string, where: string, values: unknown[]) {
   const rol = await getUserRole(userId);
   if (rol === "administrador") return where;
   values.push(rol ?? "");
-  const cond = `(roles_permitidos is null or cardinality(roles_permitidos) = 0 or $${values.length} = any(roles_permitidos))`;
+  const pRol = `$${values.length}`;
+  values.push(userId);
+  const pUser = `$${values.length}::uuid`;
+  const cond = `(roles_permitidos is null or cardinality(roles_permitidos) = 0 or ${pRol} = any(roles_permitidos) or ${ACCESO_VIGENTE("credenciales.id", pUser)})`;
   return where ? `${where} and ${cond}` : ` where ${cond}`;
 }
 
@@ -263,8 +271,14 @@ async function assertCredencialAccesible(userId: string, filas: Record<string, u
   if (rol === "administrador") return;
   for (const f of filas) {
     const roles = Array.isArray(f.roles_permitidos) ? (f.roles_permitidos as string[]) : [];
-    if (roles.length && !roles.includes(String(rol)))
-      throw new Error("Esta credencial está limitada a otros roles");
+    if (!roles.length || roles.includes(String(rol))) continue;
+    const compartida = f.id
+      ? await one<{ ok: boolean }>(`select ${ACCESO_VIGENTE("$1::uuid", "$2::uuid")} as ok`, [
+          String(f.id),
+          userId,
+        ]).catch(() => null)
+      : null;
+    if (!compartida?.ok) throw new Error("Esta credencial está limitada a otros roles");
   }
 }
 
@@ -720,7 +734,7 @@ export const apiMutate = createServerFn({ method: "POST" })
         session.user.id,
         (
           await query<Record<string, unknown>>(
-            `select roles_permitidos from credenciales${w}`,
+            `select id, roles_permitidos from credenciales${w}`,
             vals,
           )
         ).rows,
@@ -734,6 +748,16 @@ export const apiMutate = createServerFn({ method: "POST" })
       "secreto" in (data.values as Record<string, unknown>)
     ) {
       (data.values as Record<string, unknown>).last_rotated_at = new Date().toISOString();
+      // La clave anterior queda en el historial (cifrada como estaba) para poder verla o restaurarla.
+      const vals: unknown[] = [];
+      const w = appendFilters(data.filters, vals);
+      const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]);
+      vals.push(session.user.id, actor?.full_name ?? "");
+      await query(
+        `insert into credenciales_historial (credencial_id, secreto_anterior, usuario_anterior, cambiado_por, cambiado_por_nombre)
+         select id, secreto, usuario, $${vals.length - 1}::uuid, $${vals.length} from credenciales${w}${w ? " and" : " where"} secreto is not null and secreto <> ''`,
+        vals,
+      ).catch((e) => console.error("[credenciales] no se pudo guardar la clave anterior:", e.message));
     }
     if (table === "role_permissions" || table === "roles") invalidatePermissionCache();
     if (table === "user_roles" || table === "profiles") invalidateAuthCache();
@@ -901,6 +925,113 @@ export const apiRpc = createServerFn({ method: "POST" })
         data: { id: row.id, servicio: row.servicio, usuario: row.usuario, secreto },
         error: null,
       };
+    }
+    if (data.name === "historial_credencial") {
+      // Quién la vio, copió o cambió; claves anteriores (sin mostrarlas) y con quién está compartida.
+      if (!(await hasModulePermission(session.user.id, "credenciales", "ver")))
+        throw new Error("Tu rol no tiene permiso para ver credenciales");
+      const id = String(data.args?._id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Credencial inválida");
+      const row = await one<Record<string, unknown>>(`select id, roles_permitidos from credenciales where id = $1`, [id]);
+      if (!row) throw new Error("Credencial inexistente");
+      await assertCredencialAccesible(session.user.id, [row]);
+      const [eventos, versiones, accesos] = await Promise.all([
+        query(
+          `select accion, actor_nombre, created_at, detalle->>'via' as via, detalle->>'version' as version
+             from audit_log where modulo = 'credenciales' and entidad_id::text = $1 order by created_at desc limit 100`,
+          [id],
+        ),
+        query(
+          `select id, usuario_anterior, cambiado_por_nombre, created_at from credenciales_historial where credencial_id = $1 order by created_at desc limit 30`,
+          [id],
+        ),
+        query(
+          `select a.id, a.user_id, p.full_name, a.hasta, a.motivo, a.creado_por_nombre, a.created_at, a.revocado_at,
+                  (a.revocado_at is null and (a.hasta is null or a.hasta > now())) as vigente
+             from credencial_accesos a join profiles p on p.id = a.user_id
+            where a.credencial_id = $1 order by vigente desc, a.created_at desc limit 50`,
+          [id],
+        ),
+      ]);
+      return { data: { eventos: eventos.rows, versiones: versiones.rows, accesos: accesos.rows }, error: null };
+    }
+    if (data.name === "revelar_version_credencial" || data.name === "restaurar_version_credencial") {
+      const restaurar = data.name === "restaurar_version_credencial";
+      if (!(await hasModulePermission(session.user.id, "credenciales", restaurar ? "editar" : "ver")))
+        throw new Error(restaurar ? "Tu rol no puede editar credenciales" : "Tu rol no tiene permiso para ver credenciales");
+      const vid = String(data.args?._id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(vid)) throw new Error("Versión inválida");
+      const v = await one<{ credencial_id: string; secreto_anterior: string | null; created_at: string }>(
+        `select credencial_id, secreto_anterior, created_at from credenciales_historial where id = $1`,
+        [vid],
+      );
+      if (!v) throw new Error("Esa versión ya no existe");
+      const cred = await one<Record<string, unknown>>(`select * from credenciales where id = $1`, [v.credencial_id]);
+      if (!cred) throw new Error("Credencial inexistente");
+      await assertCredencialAccesible(session.user.id, [cred]);
+      if (!restaurar) {
+        const secreto = decryptSecret(v.secreto_anterior);
+        await writeAudit(session.user.id, "credenciales", "revelar", [cred], { via: "version", version: vid });
+        return { data: { secreto }, error: null };
+      }
+      const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]);
+      // La actual pasa al historial y la elegida vuelve a ser la vigente (ya está cifrada).
+      await query(
+        `insert into credenciales_historial (credencial_id, secreto_anterior, usuario_anterior, cambiado_por, cambiado_por_nombre)
+         select id, secreto, usuario, $2::uuid, $3 from credenciales where id = $1 and secreto is not null and secreto <> ''`,
+        [v.credencial_id, session.user.id, actor?.full_name ?? ""],
+      );
+      await query(`update credenciales set secreto = $2, last_rotated_at = now(), updated_at = now() where id = $1`, [
+        v.credencial_id,
+        v.secreto_anterior,
+      ]);
+      await writeAudit(session.user.id, "credenciales", "editar", [cred], { restaurada: true, version: vid });
+      return { data: { ok: true }, error: null };
+    }
+    if (data.name === "compartir_credencial" || data.name === "revocar_acceso_credencial") {
+      if (!(await hasModulePermission(session.user.id, "credenciales", "editar")))
+        throw new Error("Tu rol no puede compartir credenciales");
+      const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [session.user.id]);
+      if (data.name === "revocar_acceso_credencial") {
+        const aid = String(data.args?._id ?? "");
+        const r = await one<{ credencial_id: string; user_id: string }>(
+          `update credencial_accesos set revocado_at = now() where id = $1 and revocado_at is null returning credencial_id, user_id`,
+          [aid],
+        );
+        if (!r) throw new Error("Ese acceso ya no está vigente");
+        const cred = await one<Record<string, unknown>>(`select * from credenciales where id = $1`, [r.credencial_id]);
+        if (cred) await writeAudit(session.user.id, "credenciales", "editar", [cred], { acceso_revocado: r.user_id });
+        return { data: { ok: true }, error: null };
+      }
+      const id = String(data.args?._id ?? "");
+      const usuario = String(data.args?._user_id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(usuario)) throw new Error("Datos inválidos");
+      const horas = Number(data.args?._horas);
+      const hasta = Number.isFinite(horas) && horas > 0 ? new Date(Date.now() + Math.min(horas, 24 * 366) * 3600_000).toISOString() : null;
+      const motivo = String(data.args?._motivo ?? "").trim().slice(0, 300) || null;
+      const cred = await one<Record<string, unknown>>(`select * from credenciales where id = $1`, [id]);
+      if (!cred) throw new Error("Credencial inexistente");
+      await assertCredencialAccesible(session.user.id, [cred]);
+      if (!(await hasModulePermission(usuario, "credenciales", "ver")))
+        throw new Error("Esa persona no tiene acceso al módulo Credenciales: dale permiso con su rol primero.");
+      // Si ya tenía uno vigente, se reemplaza por el nuevo.
+      await query(`update credencial_accesos set revocado_at = now() where credencial_id = $1 and user_id = $2 and revocado_at is null`, [id, usuario]);
+      await query(
+        `insert into credencial_accesos (credencial_id, user_id, hasta, motivo, creado_por, creado_por_nombre) values ($1, $2, $3, $4, $5, $6)`,
+        [id, usuario, hasta, motivo, session.user.id, actor?.full_name ?? ""],
+      );
+      await writeAudit(session.user.id, "credenciales", "editar", [cred], { compartida_con: usuario, hasta });
+      await notificar([
+        {
+          userId: usuario,
+          tipo: "clave",
+          titulo: `Te compartieron la credencial «${String(cred.servicio)}»`,
+          cuerpo: hasta ? `Hasta el ${new Date(hasta).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}` : "Sin vencimiento",
+          link: "/credenciales",
+          actorNombre: actor?.full_name ?? "",
+        },
+      ]).catch(() => {});
+      return { data: { ok: true, hasta }, error: null };
     }
     if (data.name === "revelar_contacto") {
       // Clave de un email de la empresa (Oficina → Agenda).

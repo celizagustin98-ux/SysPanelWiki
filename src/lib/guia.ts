@@ -530,6 +530,21 @@ export const GUIA: SeccionGuia[] = [
         detalle:
           "Por categoría o con el buscador; las columnas se ordenan con un clic en el título.",
       },
+      {
+        titulo: "Vencimiento y cambio",
+        detalle:
+          "Al editar: 'Cambiar la clave' (cada 3, 6 o 12 meses) y 'Vence el' para cuentas, certificados o licencias que caducan. Avisa 15 días antes; el filtro 'vencida o por vencer' las junta.",
+      },
+      {
+        titulo: "Historial",
+        detalle:
+          "El reloj de cada fila muestra quién la vio, copió o cambió y cuándo. En 'Claves anteriores' quedan las que se reemplazaron (cifradas): se pueden ver o restaurar.",
+      },
+      {
+        titulo: "Compartir por un tiempo",
+        detalle:
+          "En el reloj → Compartida: elegí la persona y por cuánto tiempo (1 hora, una jornada, 1 día, 1 semana, 1 mes o sin vencimiento). La ve aunque su rol no esté en 'Quién la ve' y deja de verla sola al vencer; se puede quitar antes.",
+      },
     ],
   },
   {
