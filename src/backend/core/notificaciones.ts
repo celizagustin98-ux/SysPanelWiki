@@ -46,6 +46,7 @@ export const EVENTOS_EXTERNOS = [
   "ticket_sla",
   "ticket_vencido",
   "guardia_hoy",
+  "guardia_personal",
   "intercambio_guardia",
   "toner_bajo",
   "pedido_estado",
@@ -182,6 +183,42 @@ async function avisosPersonales(items: Nueva[]) {
 }
 
 /** Reglas de notificación según lo que cambió en la base. */
+const palabras = (t: unknown) =>
+  new Set(
+    String(t ?? "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toUpperCase()
+      .split(/[^A-Z0-9]+/)
+      .filter((w) => w.length > 1),
+  );
+
+/**
+ * Usuario del sistema de un empleado de la planilla de guardias: el vinculado a mano o, si no,
+ * el que tiene el mismo nombre (en cualquier orden: "CELIZ AGUSTIN" = "Agustín Celiz").
+ */
+export async function usuarioDeOperario(nombre: unknown): Promise<string | null> {
+  const fijo = await one<{ user_id: string }>(
+    `select user_id from guardia_operarios where upper(nombre) = upper($1) and user_id is not null limit 1`,
+    [String(nombre ?? "")],
+  ).catch(() => null);
+  if (fijo?.user_id) return fijo.user_id;
+  const buscadas = palabras(nombre);
+  if (buscadas.size < 2) return null;
+  const perfiles = await query<{ id: string; full_name: string }>(`select id, full_name from profiles`).catch(() => ({ rows: [] as { id: string; full_name: string }[] }));
+  const candidatos = perfiles.rows.filter((p) => {
+    const w = palabras(p.full_name);
+    return [...buscadas].every((x) => w.has(x)) || [...w].every((x) => w.size > 1 && buscadas.has(x));
+  });
+  return candidatos.length === 1 ? candidatos[0].id : null;
+}
+
+const fechaCortaAr = (f: unknown) => {
+  const s = f instanceof Date ? f.toISOString().slice(0, 10) : String(f ?? "").slice(0, 10);
+  const [a, m, d] = s.split("-");
+  return d && m ? `${d}/${m}${a ? `/${a.slice(2)}` : ""}` : s;
+};
+
 export async function notificarCambios(
   table: string,
   accion: "insert" | "update",
@@ -205,6 +242,31 @@ export async function notificarCambios(
             "Se abrió un ticket para seguirlo.",
           ]);
       }
+      return;
+    }
+
+    if (table === "guardia_intercambios") {
+      // Pedido de intercambio: avisa a quien tiene que cubrir y a los administradores (que lo aprueban);
+      // cuando se resuelve, a quien lo pidió y a quien cubre. La copia por Telegram sale sola si vincularon su cuenta.
+      const previo = new Map(antes.map((r) => [String(r.id), r]));
+      const avisos: Nueva[] = [];
+      for (const it of filas) {
+        const cubre = await usuarioDeOperario(it.a_nombre);
+        const detalle = `${String(it.a_nombre)} cubre a ${String(it.de_nombre)} el ${fechaCortaAr(it.fecha)}${it.devuelve_fecha ? ` (devuelve el ${fechaCortaAr(it.devuelve_fecha)})` : ""}`;
+        if (accion === "insert") {
+          if (cubre && cubre !== actorId)
+            avisos.push({ userId: cubre, tipo: "guardia", titulo: "Te pidieron cubrir una guardia", cuerpo: detalle, link: "/guardias", actorNombre });
+          const admins = await query<{ user_id: string }>(`select distinct user_id from user_roles where role::text = 'administrador'`);
+          for (const a of admins.rows)
+            if (a.user_id !== actorId && a.user_id !== cubre)
+              avisos.push({ userId: a.user_id, tipo: "guardia", titulo: "Intercambio de guardia para aprobar", cuerpo: detalle, link: "/guardias", actorNombre });
+        } else if (it.estado !== previo.get(String(it.id))?.estado && (it.estado === "aprobado" || it.estado === "rechazado")) {
+          const titulo = it.estado === "aprobado" ? "Intercambio de guardia aprobado" : "Intercambio de guardia rechazado";
+          const destinos = new Set([String(it.pedido_por ?? ""), cubre ?? ""].filter((x) => x && x !== actorId));
+          for (const u of destinos) avisos.push({ userId: u, tipo: "guardia", titulo, cuerpo: detalle, link: "/guardias", actorNombre });
+        }
+      }
+      if (avisos.length) await notificar(avisos);
       return;
     }
 

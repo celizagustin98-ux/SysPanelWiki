@@ -16,6 +16,8 @@ export type OperarioRow = {
   code: string;
   activo: boolean;
   orden: number;
+  /** Usuario del sistema (para avisarle por la campana y Telegram). */
+  user_id?: string | null;
 };
 
 export type Operario = { id?: string; nombre: string; code: string; color: string };

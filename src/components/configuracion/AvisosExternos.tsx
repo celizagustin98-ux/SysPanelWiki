@@ -36,6 +36,7 @@ const GRUPOS: { titulo: string; eventos: Evento[] }[] = [
     titulo: "Guardias",
     eventos: [
       { value: "guardia_hoy", label: "Guardia de esta noche", detalle: "Quién está de guardia (o si no hay nadie), a la hora elegida." },
+      { value: "guardia_personal", label: "Aviso personal de guardia", detalle: "Por privado, a quien le toca esta noche y mañana (si vinculó su Telegram en Mi perfil)." },
       { value: "intercambio_guardia", label: "Intercambios para aprobar", detalle: "Cuando un compañero pide cambiar una guardia." },
     ],
   },

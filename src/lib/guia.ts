@@ -428,6 +428,21 @@ export const GUIA: SeccionGuia[] = [
         detalle:
           "Guardias normales y feriadas más las horas extras de cada empleado. 'Exportar PDF' genera un solo documento con todo.",
       },
+      {
+        titulo: "Pedir un intercambio",
+        detalle:
+          "Desde la celda de la planilla: quién cubre esa noche y, si quiere, qué noche devuelve. Le llega el aviso a quien cubre y a los administradores, que lo aprueban o rechazan; quien lo pidió recibe el resultado.",
+      },
+      {
+        titulo: "Horas trabajadas",
+        detalle:
+          "En Horarios y horas extras, la tabla Horas trabajadas suma por empleado su horario (sin feriados ni vacaciones), las horas de guardia y las extras del período. Botón Excel para exportar.",
+      },
+      {
+        titulo: "Avisos personales",
+        detalle:
+          "En Cargar empleado, vinculá cada empleado con su usuario (si no, se busca por el nombre). Con Telegram vinculado le llega por privado «mañana estás de guardia» y «esta noche estás de guardia» (evento Aviso personal de guardia en Bot Sistema).",
+      },
     ],
     consejos: [
       "Los feriados se administran en Configuración → Feriados y la liquidación los toma automáticamente.",
