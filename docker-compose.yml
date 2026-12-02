@@ -45,13 +45,18 @@ services:
       HOST: 0.0.0.0
       PORT: 3090
       FILE_STORAGE_DIR: /data/storage
+      BACKUP_DIR_APP: /data/backups
       ENABLE_WEB_UPDATES: "false"
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
     volumes:
       - storage:/data/storage
+      # Respaldos automáticos (Configuración → Salud y respaldos). Para una copia en otro disco,
+      # montá esa carpeta acá (por ejemplo - /mnt/respaldos:/data/copia) y elegila como carpeta externa.
+      - backups:/data/backups
     ports:
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-3090}:3090"
 
 volumes:
   pgdata:
   storage:
+  backups:

@@ -7,8 +7,25 @@ import { Readable } from "node:stream";
 import { promisify } from "node:util";
 import { brotliCompressSync, constants as zlibC, createGzip, gzipSync } from "node:zlib";
 import pg from "pg";
-import { disco, estadoRespaldos, hacerRespaldo, iniciarRespaldoDiario, streamRespaldo } from "./respaldos.mjs";
+import {
+  disco,
+  estadoRespaldos,
+  estadoRestauracion,
+  guardarConfig,
+  guardarRespaldoSubido,
+  hacerRespaldo,
+  hayRestauracion,
+  iniciarRespaldoDiario,
+  probarCarpeta,
+  restaurarRespaldo,
+  revisarHerramientas,
+  streamRespaldo,
+} from "./respaldos.mjs";
+import { asegurarClave, confirmarCopiaClave, estadoClave, recifrarSecretos, textoCopiaClave } from "./clave-cifrado.mjs";
 import { iniciarBot } from "./bot.mjs";
+
+// La clave de cifrado tiene que estar lista antes de cargar la app: si no hay una configurada, se genera.
+asegurarClave();
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "0.0.0.0";
@@ -788,10 +805,41 @@ async function requireAdministrador(req) {
   return session;
 }
 
-/** Salud del servidor, respaldos y sesiones activas (Configuración → Salud y respaldos). */
+/** Pide la contraseña del administrador otra vez antes de una acción delicada (restaurar, ver la clave). */
+async function confirmarContrasena(session, password) {
+  const fila = await one(`select password_hash from app_users where id = $1`, [session.user.id]);
+  const valida = await verifyPassword(String(password || ""), fila?.password_hash || HASH_SEÑUELO);
+  if (!valida) {
+    const error = new Error("La contraseña no es correcta");
+    error.statusCode = 403;
+    throw error;
+  }
+}
+
+async function auditarSistema(session, accion, descripcion, detalle = {}) {
+  await pool
+    .query(
+      `insert into audit_log (actor_id, actor_nombre, actor_email, modulo, accion, entidad_desc, detalle) values ($1, $2, $3, 'configuracion', $4, $5, $6::jsonb)`,
+      [session.user.id, session.profile?.full_name || "", session.user.email || "", accion, descripcion, JSON.stringify(detalle)],
+    )
+    .catch(() => {});
+}
+
+/** Salud del servidor, respaldos, clave de cifrado y sesiones activas (Configuración → Salud y respaldos). */
 async function handleSalud(req, res) {
   const url = new URL(req.url || "/", "http://localhost");
-  if (!url.pathname.startsWith("/api/system/salud") && !url.pathname.startsWith("/api/system/respaldos") && !url.pathname.startsWith("/api/system/sesiones")) return false;
+  // Avance de una restauración: sin sesión, porque al restaurar se reemplazan también las sesiones.
+  if (req.method === "GET" && url.pathname === "/api/system/restauracion") {
+    sendJson(res, 200, estadoRestauracion());
+    return true;
+  }
+  if (
+    !url.pathname.startsWith("/api/system/salud") &&
+    !url.pathname.startsWith("/api/system/respaldos") &&
+    !url.pathname.startsWith("/api/system/sesiones") &&
+    !url.pathname.startsWith("/api/system/clave")
+  )
+    return false;
   try {
     const session = await requireAdministrador(req);
     if (req.method === "GET" && url.pathname === "/api/system/salud") {
@@ -810,36 +858,88 @@ async function handleSalud(req, res) {
         memoria: process.memoryUsage().rss,
         uptime: Math.round(process.uptime()),
         node: process.version,
-        respaldos: estadoRespaldos(),
+        respaldos: { ...estadoRespaldos(), herramientas: await revisarHerramientas() },
+        clave: estadoClave(),
         sesiones,
         yo: session.user.id,
       });
       return true;
     }
     if (req.method === "POST" && url.pathname === "/api/system/respaldos") {
-      const nombre = await hacerRespaldo();
+      const nombre = await hacerRespaldo("manual");
+      await auditarSistema(session, "crear", `Respaldo manual ${nombre}`, { respaldo: true });
       sendJson(res, 200, { ok: true, nombre });
       return true;
     }
+    if (req.method === "PUT" && url.pathname === "/api/system/respaldos/config") {
+      const config = guardarConfig(await readJson(req));
+      await auditarSistema(session, "editar", "Configuración de respaldos", config);
+      sendJson(res, 200, { ok: true, config });
+      return true;
+    }
+    if (req.method === "POST" && url.pathname === "/api/system/respaldos/probar-carpeta") {
+      const body = await readJson(req);
+      probarCarpeta(String(body.dir || "").trim());
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+    if (req.method === "POST" && url.pathname === "/api/system/respaldos/subir") {
+      // Cuerpo: el .sql.gz tal cual (hasta 4 GB). Se verifica antes de aceptarlo.
+      const largo = Number(req.headers["content-length"] || 0);
+      if (largo > 4 * 1024 ** 3) {
+        sendJson(res, 413, { error: "El archivo es demasiado grande" });
+        return true;
+      }
+      const original = decodeURIComponent(String(req.headers["x-nombre-archivo"] || "")).slice(0, 120);
+      const nombre = await guardarRespaldoSubido(req, original);
+      await auditarSistema(session, "crear", `Respaldo subido ${original || nombre}`, { respaldo: true, nombre });
+      sendJson(res, 200, { ok: true, nombre });
+      return true;
+    }
+    if (req.method === "POST" && url.pathname === "/api/system/respaldos/restaurar") {
+      const body = await readJson(req);
+      if (String(body.confirmacion || "").trim().toUpperCase() !== "RESTAURAR") {
+        sendJson(res, 400, { error: "Escribí RESTAURAR para confirmar" });
+        return true;
+      }
+      await confirmarContrasena(session, body.password);
+      const nombre = String(body.nombre || "");
+      const quien = session.profile?.full_name || session.user.email || "";
+      // El registro de auditoría se guarda antes: después de restaurar, la tabla vuelve a como estaba en el respaldo.
+      await auditarSistema(session, "editar", `Restauración del respaldo ${nombre}`, { respaldo: true, archivos: !!body.archivos });
+      const r = restaurarRespaldo(nombre, { archivos: !!body.archivos, usuario: quien });
+      sendJson(res, 202, { ok: true, ...r });
+      return true;
+    }
     if (req.method === "GET" && url.pathname.startsWith("/api/system/respaldos/")) {
-      const archivo = streamRespaldo(decodeURIComponent(url.pathname.split("/").pop() || ""));
+      const nombre = decodeURIComponent(url.pathname.split("/").pop() || "");
+      const tipo = url.searchParams.get("tipo") === "archivos" ? "archivos" : "base";
+      const archivo = streamRespaldo(nombre, tipo);
       if (!archivo) {
         sendJson(res, 404, { error: "Respaldo inexistente" });
         return true;
       }
-      await pool
-        .query(
-          `insert into audit_log (actor_id, actor_nombre, actor_email, modulo, accion, entidad_desc, detalle) values ($1, $2, $3, 'configuracion', 'revelar', $4, '{"respaldo":true}'::jsonb)`,
-          [session.user.id, session.profile?.full_name || "", session.user.email || "", `Descarga de respaldo ${url.pathname.split("/").pop()}`],
-        )
-        .catch(() => {});
+      await auditarSistema(session, "revelar", `Descarga de respaldo ${archivo.nombre}`, { respaldo: true });
       res.writeHead(200, {
         "content-type": "application/gzip",
         "content-length": archivo.bytes,
-        "content-disposition": `attachment; filename="${url.pathname.split("/").pop()}"`,
+        "content-disposition": `attachment; filename="${archivo.nombre}"`,
         "cache-control": "no-store",
       });
       archivo.stream.pipe(res);
+      return true;
+    }
+    if (req.method === "POST" && url.pathname === "/api/system/clave/copia") {
+      const body = await readJson(req);
+      await confirmarContrasena(session, body.password);
+      await auditarSistema(session, "revelar", "Descarga de la copia de la clave de cifrado", { clave: true });
+      sendJson(res, 200, { ok: true, contenido: textoCopiaClave(process.env.APP_NAME || "Nodara"), huella: estadoClave().huella });
+      return true;
+    }
+    if (req.method === "POST" && url.pathname === "/api/system/clave/confirmar") {
+      confirmarCopiaClave(session.profile?.full_name || session.user.email || "");
+      await auditarSistema(session, "editar", "Confirmó que guardó la copia de la clave de cifrado", { clave: true });
+      sendJson(res, 200, { ok: true, clave: estadoClave() });
       return true;
     }
     if (req.method === "POST" && url.pathname === "/api/system/sesiones/cerrar") {
@@ -1129,6 +1229,14 @@ const server = createServer(async (req, res) => {
       sendHtml(res, 503, loadStatusHtml("maintenance"));
       return;
     }
+    // Mientras se restaura un respaldo, la base se está reemplazando: solo se atiende el avance y los archivos estáticos.
+    if (hayRestauracion() && !String(req.url || "").startsWith("/api/system/restauracion") && !String(req.url || "").startsWith("/api/system/health")) {
+      const url = String(req.url || "");
+      if (url.startsWith("/api/") || url.startsWith("/_serverFn")) {
+        sendJson(res, 503, { error: "Se está restaurando un respaldo. Esperá unos minutos y volvé a intentar." });
+        return;
+      }
+    }
     if (await handleAuth(req, res)) return;
     if (await handleAdjunto(req, res)) return;
     if (await handleQrPublico(req, res)) return;
@@ -1184,6 +1292,12 @@ const server = createServer(async (req, res) => {
 server.listen(port, host, () => {
   iniciarRespaldoDiario();
   iniciarBot({ one, query });
+  // Lo que haya quedado cifrado con la clave provisoria (o en texto plano) pasa a la clave propia.
+  recifrarSecretos((sql, params) => pool.query(sql, params))
+    .then(({ cambiados, fallidos }) => {
+      if (cambiados || fallidos) console.warn(`[seguridad] secretos recifrados: ${cambiados}${fallidos ? ` · no se pudieron leer: ${fallidos}` : ""}`);
+    })
+    .catch((e) => console.error("[seguridad] no se pudieron recifrar los secretos:", e.message));
   console.log(`Nodara listening on http://${host}:${port}`);
   if (maintenanceEnabled()) {
     console.warn("MAINTENANCE_MODE activo — sirviendo página de mantenimiento");
