@@ -185,3 +185,24 @@ export async function recifrarSecretos(query) {
   }
   return { cambiados, fallidos };
 }
+
+/** Cifra un texto con la clave propia (o la provisoria si todavía no hay). Mismo formato que las credenciales. */
+export function cifrarTexto(texto) {
+  if (!texto) return "";
+  const raw = clavePropia();
+  return cifrar(String(texto), raw.length >= 16 ? createHash("sha256").update(raw).digest() : claveDerivada());
+}
+
+/** Descifra un texto guardado con cifrarTexto (o lo devuelve tal cual si no estaba cifrado). */
+export function descifrarTexto(valor) {
+  if (!valor || !String(valor).startsWith(`${PREFIX}:`)) return String(valor || "");
+  const raw = clavePropia();
+  for (const k of [raw.length >= 16 ? createHash("sha256").update(raw).digest() : null, claveDerivada()].filter(Boolean)) {
+    try {
+      return descifrar(String(valor), k);
+    } catch {
+      /* probar con la otra clave */
+    }
+  }
+  throw new Error("No se pudo descifrar (¿cambió la clave de cifrado?)");
+}

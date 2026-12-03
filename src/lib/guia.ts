@@ -739,7 +739,7 @@ export const GUIA: SeccionGuia[] = [
         titulo: "Feriados",
         detalle: "Feriados nacionales y propios que usa la liquidación de guardias.",
       },
-      { titulo: "Reportes", detalle: "Reporte mensual del área en PDF." },
+      { titulo: "Reportes", detalle: "Reporte mensual del área en PDF. Arriba, el Informe mensual automático: el día 1 manda el resumen del mes anterior por Telegram (con el informe adjunto) y por mail (configurás el servidor SMTP y los destinatarios, con mail de prueba). También se puede ver y mandar a mano." },
       {
         titulo: "Datos",
         detalle:
