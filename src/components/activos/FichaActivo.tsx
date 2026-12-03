@@ -31,6 +31,7 @@ import {
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { Adjuntos } from "@/components/Adjuntos";
+import { CicloVida } from "./CicloVida";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -309,6 +310,7 @@ export function FichaActivo({
           )}
           {cat.value === "Impresora" && <TonerImpresora item={item} onChanged={onChanged} />}
           <Preventivo item={item} canEdit={canEdit} onChanged={onChanged} />
+          <CicloVida item={item} canEdit={canEdit} onChanged={onChanged} />
           <Bloque titulo="Compra y garantía">
             <Dato label="Proveedor" value={item.proveedor} />
             <Dato label="Factura / orden" value={item.nro_factura} />

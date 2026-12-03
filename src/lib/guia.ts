@@ -271,6 +271,21 @@ export const GUIA: SeccionGuia[] = [
         detalle:
           "'Importar' acepta Excel o CSV con las columnas del módulo. 'Más' exporta a Excel, CSV o JSON.",
       },
+      {
+        titulo: "Ciclo de vida y costos",
+        detalle:
+          "En la planilla de cada equipo: vida útil (2 a 10 años), fin de vida útil, valor actual estimado (amortización lineal), lo gastado en reparaciones y el costo total. Si las reparaciones superan la mitad de lo que costó, lo avisa.",
+      },
+      {
+        titulo: "Dar de baja",
+        detalle:
+          "Desde Ciclo de vida: fecha y motivo. Sale del inventario activo pero conserva su historial, y se quita su plan de mantenimiento.",
+      },
+      {
+        titulo: "Mantenimiento preventivo automático",
+        detalle:
+          "Con el plan cargado (cada N meses), 3 días antes de la fecha se crea solo el ticket de mantenimiento y avisa a quienes atienden tickets. Al resolverlo, la próxima fecha se corre sola.",
+      },
     ],
   },
   {
@@ -489,6 +504,16 @@ export const GUIA: SeccionGuia[] = [
         titulo: "Teléfonos internos",
         detalle:
           "Buscá por nombre, sector o número. Clic en el interno lo copia. Los favoritos (estrella) quedan arriba. Se exporta a Excel.",
+      },
+      {
+        titulo: "Personas del área",
+        detalle:
+          "Debajo del buscador: las personas con su puesto, interno, teléfono y correo (lo que cargó cada una en Mi perfil). Se buscan con el mismo buscador.",
+      },
+      {
+        titulo: "Guía de internos para imprimir",
+        detalle:
+          "'Imprimir guía' arma una hoja A4 con todos los internos agrupados por sector, para pegar en la oficina.",
       },
       {
         titulo: "Armar un pedido",

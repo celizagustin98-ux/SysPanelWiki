@@ -14,6 +14,7 @@ import {
   ShoppingCart,
   Star,
   Trash2,
+  Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
@@ -37,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BotonCsv, exportarCsv } from "@/components/tabla/Tabla";
+import { DirectorioPersonas, imprimirGuiaInternos } from "@/components/oficina/DirectorioPersonas";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { usePreferencias } from "@/lib/preferencias";
@@ -324,7 +326,7 @@ function TelefonosPanel() {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Buscar por nombre, sector o interno…"
+            placeholder="Buscar persona, puesto, sector o interno…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -360,6 +362,9 @@ function TelefonosPanel() {
             )
           }
         />
+        <Button type="button" size="sm" variant="outline" onClick={() => imprimirGuiaInternos(rows)} disabled={!rows.length}>
+          <Printer className="size-4" /> Imprimir guía
+        </Button>
         {canWrite && <ImportarTelefonos existentes={rows} />}
         {canWrite && (
           <Button type="button" size="sm" onClick={openCreate}>
@@ -367,6 +372,8 @@ function TelefonosPanel() {
           </Button>
         )}
       </div>
+
+      <DirectorioPersonas q={q} tactil={tactil} />
 
       <div className="flex flex-wrap gap-1.5">
         <button

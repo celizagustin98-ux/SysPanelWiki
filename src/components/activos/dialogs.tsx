@@ -57,6 +57,9 @@ export type Activo = {
   /** Mantenimiento preventivo: cada cuántos meses y cuándo toca el próximo. */
   mant_cada_meses?: number | null;
   mant_proximo?: string | null;
+  vida_util_meses?: number | null;
+  fecha_baja?: string | null;
+  motivo_baja?: string | null;
   /** Impresoras: modelo de tóner que usa. */
   toner_modelo_id?: string | null;
   created_at?: string;
@@ -64,7 +67,7 @@ export type Activo = {
 };
 
 export const ACTIVO_COLUMNAS_SQL =
-  "id,codigo,nombre,categoria,planta,sector,rubro,tipo,descripcion,cantidad,marca,modelo,numero_serie,propiedad,estado,ultima_vez_controlada,asignado_a,asignado_desde,notas,hostname,ip,mac,sistema_operativo,specs,proveedor,nro_factura,fecha_compra,costo,garantia_hasta,ubicacion_detalle,etiqueta_impresa_at,etiqueta_reimprimir,created_at,updated_at";
+  "id,codigo,nombre,categoria,planta,sector,rubro,tipo,descripcion,cantidad,marca,modelo,numero_serie,propiedad,estado,ultima_vez_controlada,asignado_a,asignado_desde,notas,hostname,ip,mac,sistema_operativo,specs,proveedor,nro_factura,fecha_compra,costo,garantia_hasta,mant_cada_meses,mant_proximo,vida_util_meses,fecha_baja,motivo_baja,ubicacion_detalle,etiqueta_impresa_at,etiqueta_reimprimir,created_at,updated_at";
 
 function t(v: FormDataEntryValue | null) {
   return String(v ?? "").trim();

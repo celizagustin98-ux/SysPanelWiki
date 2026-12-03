@@ -896,6 +896,15 @@ export const apiRpc = createServerFn({ method: "POST" })
       );
       return { data: result.rows, error: null };
     }
+    if (data.name === "directorio_personas") {
+      // Directorio de Oficina: personas activas con lo que cargaron en Mi perfil.
+      const result = await query(
+        `select p.id, p.full_name, p.cargo, p.telefono, p.interno, p.avatar_url, p.email
+           from profiles p join app_users u on u.id = p.id
+          where coalesce(u.activo, true) order by p.full_name`,
+      );
+      return { data: result.rows, error: null };
+    }
     if (data.name === "audit_actores") {
       if (!(await hasModulePermission(session.user.id, "auditoria", "ver")))
         throw new Error("Tu rol no tiene permiso para ver la auditoría");
