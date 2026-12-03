@@ -23,6 +23,18 @@ import {
 } from "./respaldos.mjs";
 import { asegurarClave, confirmarCopiaClave, estadoClave, recifrarSecretos, textoCopiaClave } from "./clave-cifrado.mjs";
 import { iniciarBot } from "./bot.mjs";
+import {
+  datosInforme,
+  enviarInforme,
+  guardarConfigInforme,
+  htmlInforme,
+  iniciarInformeMensual,
+  leerConfigInforme,
+  mesAnterior,
+  publica,
+} from "./informe-mensual.mjs";
+import { enviarCorreo } from "./correo.mjs";
+import { descifrarTexto } from "./clave-cifrado.mjs";
 
 // La clave de cifrado tiene que estar lista antes de cargar la app: si no hay una configurada, se genera.
 asegurarClave();
@@ -837,11 +849,59 @@ async function handleSalud(req, res) {
     !url.pathname.startsWith("/api/system/salud") &&
     !url.pathname.startsWith("/api/system/respaldos") &&
     !url.pathname.startsWith("/api/system/sesiones") &&
-    !url.pathname.startsWith("/api/system/clave")
+    !url.pathname.startsWith("/api/system/clave") &&
+    !url.pathname.startsWith("/api/system/informe")
   )
     return false;
   try {
     const session = await requireAdministrador(req);
+    // ── Informe mensual (Configuración → Reportes) ──
+    if (url.pathname.startsWith("/api/system/informe")) {
+      const deps = { one, query };
+      const mes = /^\d{4}-\d{2}$/.test(url.searchParams.get("mes") || "") ? url.searchParams.get("mes") : mesAnterior();
+      if (req.method === "GET" && url.pathname === "/api/system/informe") {
+        sendJson(res, 200, { config: publica(await leerConfigInforme(deps)), mesAnterior: mesAnterior() });
+        return true;
+      }
+      if (req.method === "PUT" && url.pathname === "/api/system/informe") {
+        const config = await guardarConfigInforme(deps, await readJson(req));
+        await auditarSistema(session, "editar", "Configuración del informe mensual", { informe: true });
+        sendJson(res, 200, { ok: true, config });
+        return true;
+      }
+      if (req.method === "GET" && url.pathname === "/api/system/informe/vista") {
+        const org = (await one(`select org_nombre from app_settings where singleton = true`).catch(() => null))?.org_nombre || "Nodara";
+        const html = htmlInforme(await datosInforme(deps, mes), org);
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        res.end(html);
+        return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/system/informe/enviar") {
+        const body = await readJson(req);
+        const canal = String(body.canal || "ambos");
+        const r = await enviarInforme(deps, /^\d{4}-\d{2}$/.test(String(body.mes)) ? String(body.mes) : mes, {
+          forzarTelegram: canal !== "correo",
+          forzarCorreo: canal !== "telegram",
+        });
+        await auditarSistema(session, "crear", `Envío del informe de ${r.nombreMes}`, { informe: true, canal });
+        sendJson(res, 200, r);
+        return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/system/informe/probar-correo") {
+        const cfg = await leerConfigInforme(deps);
+        await enviarCorreo(
+          { ...cfg.smtp, clave: descifrarTexto(cfg.smtp.clave) },
+          {
+            para: cfg.destinatarios,
+            asunto: "Prueba de correo de Nodara",
+            html: "<p>Si te llegó este mail, el envío del informe mensual está bien configurado.</p>",
+            texto: "Si te llegó este mail, el envío del informe mensual está bien configurado.",
+          },
+        );
+        sendJson(res, 200, { ok: true });
+        return true;
+      }
+    }
     if (req.method === "GET" && url.pathname === "/api/system/salud") {
       const base = await one(`select pg_database_size(current_database())::bigint as bytes`).catch(() => null);
       const sesiones = await pool
@@ -1483,6 +1543,7 @@ const server = createServer(async (req, res) => {
 server.listen(port, host, () => {
   iniciarRespaldoDiario();
   iniciarBot({ one, query });
+  iniciarInformeMensual({ one, query });
   setTimeout(() => void generarMantenimientos(), 90_000).unref();
   setInterval(() => void generarMantenimientos(), 60 * 60_000).unref();
   // Lo que haya quedado cifrado con la clave provisoria (o en texto plano) pasa a la clave propia.

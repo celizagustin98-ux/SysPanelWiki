@@ -20,6 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { FeriadosConfig } from "@/components/configuracion/FeriadosConfig";
 import { ReporteMensual } from "@/components/configuracion/ReporteMensual";
+import { InformeAutomatico } from "@/components/configuracion/InformeAutomatico";
 import { QrConfig } from "@/components/configuracion/QrConfig";
 import { GuiaSistema } from "@/components/configuracion/GuiaSistema";
 import { RolesPermisos } from "@/components/configuracion/RolesPermisos";
@@ -232,7 +233,12 @@ function ConfiguracionPage() {
           {seccion === "roles" && <RolesPermisos />}
           {seccion === "auditoria" && <Auditoria />}
           {seccion === "feriados" && <FeriadosConfig canEdit={isAdmin} />}
-          {seccion === "reportes" && <ReporteMensual />}
+          {seccion === "reportes" && (
+            <div className="space-y-4">
+              <InformeAutomatico />
+              <ReporteMensual />
+            </div>
+          )}
           {seccion === "datos" && <MantenimientoDatos />}
           {seccion === "guia" && <GuiaSistema />}
         </section>
