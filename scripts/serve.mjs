@@ -1112,6 +1112,63 @@ async function qrAjustesPublicos() {
   }
 }
 
+/**
+ * Mantenimiento preventivo de Activos IT: 3 días antes de la fecha se crea el ticket solo (uno por fecha),
+ * y cuando ese ticket se resuelve, la próxima fecha del equipo se corre según su frecuencia.
+ */
+async function generarMantenimientos() {
+  try {
+    // 1) Tickets de mantenimiento resueltos: corre la próxima fecha del equipo.
+    await query(
+      `update inventario i set mant_proximo = (t.updated_at::date + make_interval(months => i.mant_cada_meses))::date
+         from tareas t
+        where t.activo_id = i.id and t.canal = 'mantenimiento' and t.estado in ('resuelto', 'cerrado')
+          and i.mant_cada_meses is not null and t.vence_el = i.mant_proximo`,
+    );
+    // 2) Los que vencen en 3 días (o ya vencieron) y todavía no tienen su ticket.
+    const pendientes = (
+      await query(
+        `select i.id, i.codigo, coalesce(nullif(i.descripcion, ''), i.nombre) as descripcion, i.sector,
+                lower(coalesce(i.rubro, i.categoria, '')) as rubro, i.mant_proximo, i.mant_cada_meses
+           from inventario i
+          where i.mant_cada_meses is not null and i.mant_proximo is not null and i.mant_proximo <= current_date + 3
+            and coalesce(i.estado, '') <> 'baja'
+            and not exists (select 1 from tareas t where t.activo_id = i.id and t.canal = 'mantenimiento' and t.vence_el = i.mant_proximo)
+          limit 50`,
+      )
+    ).rows;
+    for (const a of pendientes) {
+      const numero = (await one(`select nextval('ticket_numero_seq')::int as n`).catch(() => null))?.n ?? null;
+      const categoria = /impres|multifun/.test(a.rubro) ? "Impresora" : /switch|router|access|red|firewall|ups/.test(a.rubro) ? "Red" : /servidor|server/.test(a.rubro) ? "Servidor" : /pc|notebook|monitor|all in one/.test(a.rubro) ? "PC" : "Otro";
+      const fecha = new Date(a.mant_proximo).toLocaleDateString("es-AR", { timeZone: "UTC" });
+      const titulo = `Mantenimiento preventivo · ${a.codigo}${a.descripcion ? ` ${a.descripcion}` : ""}`.slice(0, 140);
+      const t = await one(
+        `insert into tareas (numero, titulo, descripcion, estado, prioridad, tipo, categoria, sector, solicitante_nombre, canal, activo_id, vence_el)
+         values ($1, $2, $3, 'nuevo', 'media', 'mantenimiento', $4, $5, 'Mantenimiento programado', 'mantenimiento', $6, $7) returning id, numero`,
+        [
+          numero,
+          titulo,
+          `Mantenimiento preventivo programado para el ${fecha} (cada ${a.mant_cada_meses} ${a.mant_cada_meses === 1 ? "mes" : "meses"}).\nAl resolver este ticket, la próxima fecha del equipo se corre sola.`,
+          categoria,
+          a.sector || null,
+          a.id,
+          a.mant_proximo,
+        ],
+      );
+      await query(
+        `insert into notificaciones (user_id, tipo, titulo, cuerpo, link, actor_nombre)
+         select distinct ur.user_id, 'activo', $1, $2, $3, 'Mantenimiento programado'
+           from user_roles ur left join role_permissions rp on rp.role = ur.role and rp.modulo = 'tareas'
+          where ur.role = 'administrador' or rp.can_edit`,
+        [`Mantenimiento para hacer · ${a.codigo}`, `Ticket #${t?.numero ?? ""} · vence el ${fecha}`, `/tareas?ticket=${t?.id ?? ""}`],
+      ).catch(() => {});
+    }
+    if (pendientes.length) console.log(`[mantenimiento] ${pendientes.length} ticket(s) de mantenimiento creados`);
+  } catch (error) {
+    console.error("[mantenimiento]", error.message);
+  }
+}
+
 /** Deja un aviso del bot en cola (sale en el horario de envío, si el evento está encendido). */
 async function encolarAvisoBot(evento, html, resumen) {
   try {
@@ -1426,6 +1483,8 @@ const server = createServer(async (req, res) => {
 server.listen(port, host, () => {
   iniciarRespaldoDiario();
   iniciarBot({ one, query });
+  setTimeout(() => void generarMantenimientos(), 90_000).unref();
+  setInterval(() => void generarMantenimientos(), 60 * 60_000).unref();
   // Lo que haya quedado cifrado con la clave provisoria (o en texto plano) pasa a la clave propia.
   recifrarSecretos((sql, params) => pool.query(sql, params))
     .then(({ cambiados, fallidos }) => {
