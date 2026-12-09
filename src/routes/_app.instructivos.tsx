@@ -508,10 +508,17 @@ function InstructivosPage() {
           ) : (
             <>
               {!searchResults && subfolders.length > 0 && (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 stagger">
+                <div
+                  className={
+                    view === "list"
+                      ? "panel divide-y divide-border/60 overflow-hidden"
+                      : "grid gap-3 sm:grid-cols-2 xl:grid-cols-4 stagger"
+                  }
+                >
                   {subfolders.map((c) => (
                     <FolderCard
                       key={c.id}
+                      lista={view === "list"}
                       folder={c}
                       count={countDeep.get(c.id) ?? 0}
                       subCount={childrenOf(c.id).length}
@@ -737,6 +744,7 @@ function FolderCard({
   canWrite,
   onRename,
   onDelete,
+  lista = false,
 }: {
   folder: Carpeta;
   count: number;
@@ -745,6 +753,8 @@ function FolderCard({
   canWrite: boolean;
   onRename: () => void;
   onDelete: () => void;
+  /** Vista de lista: fila compacta en lugar de tarjeta. */
+  lista?: boolean;
 }) {
   return (
     <div
@@ -752,10 +762,18 @@ function FolderCard({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => e.key === "Enter" && onOpen()}
-      className="panel panel-hover group flex cursor-pointer items-center gap-3 p-3.5"
+      className={cn(
+        "group flex cursor-pointer items-center gap-3",
+        lista ? "fila-clic px-3 py-2" : "panel panel-hover p-3.5",
+      )}
     >
-      <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-warn/14 text-[color-mix(in_oklab,var(--warn),var(--foreground)_25%)] transition-transform group-hover:scale-105">
-        <Folder className="size-5" />
+      <div
+        className={cn(
+          "grid shrink-0 place-items-center rounded-xl bg-warn/14 text-[color-mix(in_oklab,var(--warn),var(--foreground)_25%)] transition-transform group-hover:scale-105",
+          lista ? "size-8 rounded-lg" : "size-11",
+        )}
+      >
+        <Folder className={lista ? "size-4" : "size-5"} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-semibold">{folder.name}</p>
