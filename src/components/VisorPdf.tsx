@@ -41,7 +41,10 @@ function resaltar(raiz: HTMLElement | null, termino: string) {
   const registro = registroResaltado();
   if (!registro) return;
   const b = normalLetras(termino.trim());
-  if (!raiz || b.length < 2) return registro.delete("pdf-busqueda");
+  if (!raiz || b.length < 2) {
+    registro.delete("pdf-busqueda");
+    return;
+  }
   const rangos: Range[] = [];
   raiz.querySelectorAll(".textLayer span").forEach((span) => {
     const nodo = span.firstChild;
@@ -110,7 +113,10 @@ export function VisorPdf({ src, className }: { src: string; className?: string }
 
   // Cada vez que una página termina de dibujar su capa de texto, se vuelve a resaltar.
   const alDibujar = useCallback(() => resaltar(caja.current, termino), [termino]);
-  useEffect(() => alDibujar(), [alDibujar]);
+  // Con llaves: el efecto no debe devolver nada (si devolviera un valor, React lo tomaría como limpieza al salir).
+  useEffect(() => {
+    alDibujar();
+  }, [alDibujar]);
 
   const irA = (pagina: number) =>
     caja.current
