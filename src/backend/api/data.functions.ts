@@ -2330,7 +2330,7 @@ export const apiRpc = createServerFn({ method: "POST" })
                            where mv.modelo_id = m.id and mv.tipo in ${usos} and mv.created_at >= now() - $1 * interval '1 day'), 0)::int as usados,
                 coalesce((select sum(greatest(i.cantidad - coalesce(i.cantidad_recibida, 0), 0)) from toner_pedido_items i
                            join toner_pedidos p on p.id = i.pedido_id
-                          where i.modelo_id = m.id and p.estado in ('borrador', 'enviado')), 0)::int as en_camino
+                          where i.modelo_id = m.id and p.estado in ('borrador', 'enviado', 'confirmado', 'parcial')), 0)::int as en_camino
            from toner_modelos m
           order by m.nombre`,
         [dias],
