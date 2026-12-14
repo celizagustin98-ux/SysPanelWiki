@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   Boxes,
@@ -63,7 +63,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AvisoPedidoSugerido, ConsumoToners } from "@/components/toners/ConsumoToners";
+import {
+  AvisoPedidoSugerido,
+  ConsumoToners,
+  type PresetPedido,
+} from "@/components/toners/ConsumoToners";
 import {
   PedidosToner,
   type ItemPedidoToner,
@@ -148,6 +152,11 @@ function TonersPage() {
   const [genOpen, setGenOpen] = useState(false);
   const [modeloSel, setModeloSel] = useState("");
   const [generados, setGenerados] = useState<string[]>([]);
+  const [presetPedido, setPresetPedido] = useState<PresetPedido | null>(null);
+  const armarSugerido = (preset: PresetPedido) => {
+    setPresetPedido(preset);
+    setTab("pedidos");
+  };
 
   const { data: modelos = [] } = useQuery({ ...consultaModelosToner });
 
@@ -195,6 +204,8 @@ function TonersPage() {
     qc.invalidateQueries({ queryKey: ["toner_unidades"] });
     qc.invalidateQueries({ queryKey: ["toner_pedidos"] });
     qc.invalidateQueries({ queryKey: ["toner_pedido_items"] });
+    // El pedido sugerido descuenta lo que está en camino: se recalcula al crear, eliminar o mover un pedido.
+    qc.invalidateQueries({ queryKey: ["toner_consumo"] });
   };
 
   const generar = useMutation({
@@ -215,7 +226,9 @@ function TonersPage() {
   });
 
   const criticos = modelos.filter((m) => m.stock <= m.stock_minimo);
-  const pedidosAbiertos = pedidos.filter((p) => p.estado === "borrador" || p.estado === "enviado");
+  const pedidosAbiertos = pedidos.filter((p) =>
+    ["borrador", "enviado", "confirmado", "parcial"].includes(p.estado),
+  );
   const modeloIdsPendientes = new Set(
     pedidoItems
       .filter((i) => pedidosAbiertos.some((p) => p.id === i.pedido_id))
@@ -309,12 +322,7 @@ function TonersPage() {
         </TabsList>
 
         <TabsContent value="consumo" className="mt-4">
-          <ConsumoToners
-            canWrite={!!canWrite}
-            userId={user?.id}
-            userName={profile?.full_name}
-            onPedido={() => setTab("pedidos")}
-          />
+          <ConsumoToners canWrite={!!canWrite} onSugerido={armarSugerido} />
         </TabsContent>
 
         <TabsContent value="deposito" className="mt-4 space-y-3">
@@ -343,12 +351,7 @@ function TonersPage() {
               </CardContent>
             </Card>
           )}
-          <AvisoPedidoSugerido
-            canWrite={!!canWrite}
-            userId={user?.id}
-            userName={profile?.full_name}
-            onPedido={() => setTab("pedidos")}
-          />
+          <AvisoPedidoSugerido canWrite={!!canWrite} onSugerido={armarSugerido} />
           <Card className="panel overflow-hidden">
             <CardHeader className="border-b border-border/70 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -586,6 +589,8 @@ function TonersPage() {
                   userId={user?.id}
                   userName={profile?.full_name}
                   onDone={refresh}
+                  preset={presetPedido}
+                  onPresetUsado={() => setPresetPedido(null)}
                 />
               )}
             </CardHeader>
@@ -672,12 +677,17 @@ function PedidoDialog({
   userId,
   userName,
   onDone,
+  preset,
+  onPresetUsado,
 }: {
   modelos: Modelo[];
   criticos: Modelo[];
   userId?: string;
   userName?: string | null;
   onDone: () => void;
+  /** Pedido sugerido para revisar: abre el formulario con esos modelos y cantidades. */
+  preset?: PresetPedido | null;
+  onPresetUsado?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -697,6 +707,19 @@ function PedidoDialog({
       setCantidades({});
     }
   };
+
+  useEffect(() => {
+    if (!preset) return;
+    setOpen(true);
+    setProveedor("");
+    setNotas(preset.notas);
+    setFiltro("");
+    setSelected(new Set(Object.keys(preset.cantidades)));
+    setCantidades(
+      Object.fromEntries(Object.entries(preset.cantidades).map(([id, n]) => [id, String(n)])),
+    );
+    onPresetUsado?.();
+  }, [preset, onPresetUsado]);
 
   const modelosVisibles = useMemo(() => {
     const q = filtro.trim().toLowerCase();

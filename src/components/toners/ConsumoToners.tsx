@@ -1,7 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { FileText, Loader2, ShoppingCart, TrendingDown } from "lucide-react";
-import { toast } from "sonner";
+import { FileText, ShoppingCart, TrendingDown } from "lucide-react";
 import { StatTile } from "@/components/StatTile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,15 +36,11 @@ const RANGOS = [
   [365, "12 meses"],
 ] as const;
 
-/** Consumo del período, pronóstico por modelo y el pedido sugerido listo para crear con un clic. */
-export function usePedidoSugerido(
-  dias: number,
-  userId?: string,
-  userName?: string | null,
-  onPedido?: () => void,
-) {
-  const qc = useQueryClient();
-  const [creando, setCreando] = useState(false);
+/** Propuesta para el formulario de pedido: cantidad sugerida por modelo y una nota. */
+export type PresetPedido = { cantidades: Record<string, number>; notas: string };
+
+/** Consumo del período, pronóstico por modelo y el pedido sugerido (se revisa en el formulario antes de crearlo). */
+export function usePedidoSugerido(dias: number, onSugerido?: (preset: PresetPedido) => void) {
   const { data, isLoading } = useQuery({
     queryKey: ["toner_consumo", dias],
     queryFn: async () => {
@@ -80,54 +75,26 @@ export function usePedidoSugerido(
   );
   const aPedir = filas.filter((f) => f.sugerido > 0);
 
-  const crearPedido = async () => {
+  /** Abre el formulario de pedido con lo sugerido: ahí se agregan, sacan o cambian modelos. */
+  const armarPedido = () => {
     if (!aPedir.length) return;
-    setCreando(true);
-    try {
-      const { data: pedido, error } = await api.from("toner_pedidos").insert({
-        estado: "borrador",
-        notas: `Pedido sugerido según el consumo de los últimos ${dias} días (cubre 30 días y deja el mínimo).`,
-        created_by: userId ?? null,
-        created_by_nombre: userName ?? null,
-      });
-      if (error || !pedido) throw new Error(error?.message || "No se pudo crear el pedido");
-      const p = pedido as { id: string; numero: number };
-      const { error: errItems } = await api.from("toner_pedido_items").insert(
-        aPedir.map((f) => ({
-          pedido_id: p.id,
-          modelo_id: f.id,
-          cantidad: f.sugerido,
-          stock_al_pedir: f.stock,
-        })),
-      );
-      if (errItems) throw new Error(errItems.message);
-      toast.success(`Pedido PED-${p.numero} creado en borrador: revisalo antes de enviarlo`);
-      await qc.invalidateQueries({ queryKey: ["toner_pedidos"] });
-      await qc.invalidateQueries({ queryKey: ["toner_pedido_items"] });
-      await qc.invalidateQueries({ queryKey: ["toner_consumo"] });
-      onPedido?.();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo crear el pedido");
-    } finally {
-      setCreando(false);
-    }
+    onSugerido?.({
+      cantidades: Object.fromEntries(aPedir.map((f) => [f.id, f.sugerido])),
+      notas: `Pedido sugerido según el consumo de los últimos ${dias} días (cubre 30 días y deja el mínimo).`,
+    });
   };
-  return { data, isLoading, filas, aPedir, crearPedido, creando };
+  return { data, isLoading, filas, aPedir, armarPedido };
 }
 
 /** Aviso en el depósito: modelos que se acaban y el pedido sugerido a un clic. */
 export function AvisoPedidoSugerido({
   canWrite,
-  userId,
-  userName,
-  onPedido,
+  onSugerido,
 }: {
   canWrite: boolean;
-  userId?: string;
-  userName?: string | null;
-  onPedido: () => void;
+  onSugerido: (preset: PresetPedido) => void;
 }) {
-  const { aPedir, crearPedido, creando } = usePedidoSugerido(90, userId, userName, onPedido);
+  const { aPedir, armarPedido } = usePedidoSugerido(90, onSugerido);
   if (!aPedir.length) return null;
   const unidades = aPedir.reduce((s, f) => s + f.sugerido, 0);
   return (
@@ -143,8 +110,8 @@ export function AvisoPedidoSugerido({
         </p>
       </div>
       {canWrite && (
-        <Button size="sm" onClick={() => void crearPedido()} disabled={creando}>
-          {creando ? <Loader2 className="animate-spin" /> : <ShoppingCart />} Generar pedido
+        <Button size="sm" onClick={armarPedido}>
+          <ShoppingCart /> Generar pedido
         </Button>
       )}
     </div>
@@ -154,22 +121,13 @@ export function AvisoPedidoSugerido({
 /** Consumo de tóners: pronóstico de cuándo se acaba cada modelo, pedido sugerido y consumo por sector. */
 export function ConsumoToners({
   canWrite,
-  userId,
-  userName,
-  onPedido,
+  onSugerido,
 }: {
   canWrite: boolean;
-  userId?: string;
-  userName?: string | null;
-  onPedido: () => void;
+  onSugerido: (preset: PresetPedido) => void;
 }) {
   const [dias, setDias] = useState<number>(90);
-  const { data, isLoading, filas, aPedir, crearPedido, creando } = usePedidoSugerido(
-    dias,
-    userId,
-    userName,
-    onPedido,
-  );
+  const { data, isLoading, filas, aPedir, armarPedido } = usePedidoSugerido(dias, onSugerido);
   const sectores = data?.sectores ?? [];
   const impresoras = data?.impresoras ?? [];
 
@@ -216,10 +174,10 @@ export function ConsumoToners({
               <FileText /> Informe para Dirección
             </Button>
             {canWrite && (
-              <Button onClick={() => void crearPedido()} disabled={creando || !aPedir.length}>
-                {creando ? <Loader2 className="animate-spin" /> : <ShoppingCart />}
+              <Button onClick={armarPedido} disabled={!aPedir.length}>
+                <ShoppingCart />
                 {aPedir.length
-                  ? `Crear pedido sugerido (${aPedir.reduce((s, f) => s + f.sugerido, 0)} u.)`
+                  ? `Armar pedido sugerido (${aPedir.reduce((s, f) => s + f.sugerido, 0)} u.)`
                   : "Nada para pedir"}
               </Button>
             )}
