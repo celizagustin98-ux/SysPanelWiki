@@ -85,6 +85,7 @@ const TABLES = new Set([
   "tareas",
   "ticket_plantillas",
   "sistema_actualizaciones",
+  "sistema_actualizacion_eventos",
   "ticket_respuestas",
   "ticket_recurrentes",
   "insumos_plantillas",
@@ -535,6 +536,7 @@ const MODULO_DE_TABLA: Record<string, string> = {
   insumos_pedido_eventos: "oficina",
   oficina_contactos: "oficina",
   sistema_actualizaciones: "oficina",
+  sistema_actualizacion_eventos: "oficina",
   ticket_respuestas: "tareas",
   ticket_recurrentes: "tareas",
   insumos_plantillas: "oficina",
@@ -816,7 +818,7 @@ export const apiMutate = createServerFn({ method: "POST" })
         const prevWhere = appendFilters(data.filters, prevValues);
         antes = (
           await query<Record<string, unknown>>(
-            `select id, estado from sistema_actualizaciones${prevWhere}`,
+            `select id, estado, responsable_id from sistema_actualizaciones${prevWhere}`,
             prevValues,
           )
         ).rows;
@@ -873,7 +875,7 @@ export const apiMutate = createServerFn({ method: "POST" })
     await writeAudit(session.user.id, table, "crear", result.rows);
     if (table === "oficina_contactos")
       await registrarHistorialContactos(session.user.id, [], result.rows);
-    if (table === "tareas" || table === "tarea_comentarios" || table === "guardia_intercambios")
+    if (table === "tareas" || table === "tarea_comentarios" || table === "guardia_intercambios" || table === "sistema_actualizaciones")
       await notificarCambios(table, "insert", session.user.id, result.rows);
     const out = sanitizeRows(table, result.rows);
     return { data: out.length === 1 ? out[0] : out, error: null };
@@ -1108,7 +1110,7 @@ export const apiRpc = createServerFn({ method: "POST" })
         r.versiones_pendientes =
           (
             await one<{ n: number }>(
-              `select count(*)::int n from sistema_actualizaciones where estado = 'pendiente'`,
+              `select count(*)::int n from sistema_actualizaciones where estado in ('pendiente', 'programada', 'en_curso')`,
             ).catch(() => null)
           )?.n ?? 0;
       }
