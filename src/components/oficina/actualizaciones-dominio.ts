@@ -1,8 +1,20 @@
 /* Historial de actualizaciones de otros sistemas: tipos, catálogos y lectura del mensaje del desarrollador. */
 
-export type Cambio = { modulo: string; tipo: TipoCambio; detalle: string };
+/** Un cambio de la versión; `ok` = se verificó después de subir. */
+export type Cambio = { modulo: string; tipo: TipoCambio; detalle: string; ok?: boolean };
 export type TipoCambio = "nuevo" | "mejora" | "correccion" | "quitado";
-export type EstadoActualizacion = "pendiente" | "subido" | "con_problemas" | "revertido";
+export type EstadoActualizacion = "pendiente" | "programada" | "en_curso" | "subido" | "con_problemas" | "revertido" | "cancelada";
+export type Prioridad = "normal" | "alta" | "urgente";
+
+export type EventoActualizacion = {
+  id: string;
+  actualizacion_id: string;
+  tipo: string;
+  texto: string | null;
+  autor_id: string | null;
+  autor_nombre: string | null;
+  created_at: string;
+};
 
 export type Actualizacion = {
   id: string;
@@ -26,6 +38,12 @@ export type Actualizacion = {
   como_revertir: string | null;
   subido_por_nombre: string | null;
   ticket_id?: string | null;
+  prioridad: Prioridad;
+  responsable_id: string | null;
+  responsable_nombre: string | null;
+  programada_para: string | null;
+  iniciada_at: string | null;
+  finalizada_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -47,13 +65,60 @@ export const TIPOS_CAMBIO: { value: TipoCambio; label: string; chip: string }[] 
 ];
 export const tipoCambio = (v: string) => TIPOS_CAMBIO.find((t) => t.value === v) ?? TIPOS_CAMBIO[1];
 
-export const ESTADOS_ACTUALIZACION: { value: EstadoActualizacion; label: string; variant: "ok" | "warn" | "crit" | "info" }[] = [
-  { value: "pendiente", label: "Pendiente de subir", variant: "info" },
-  { value: "subido", label: "Subido", variant: "ok" },
-  { value: "con_problemas", label: "Con problemas", variant: "warn" },
-  { value: "revertido", label: "Revertido", variant: "crit" },
+export const ESTADOS_ACTUALIZACION: { value: EstadoActualizacion; label: string; variant: "ok" | "warn" | "crit" | "info" | "outline" | "secondary"; ayuda: string }[] = [
+  { value: "pendiente", label: "Recibida", variant: "info", ayuda: "El desarrollador la entregó; falta tomarla y programarla" },
+  { value: "programada", label: "Programada", variant: "secondary", ayuda: "Tiene fecha y responsable para subirla" },
+  { value: "en_curso", label: "Actualizando", variant: "warn", ayuda: "Se está subiendo ahora" },
+  { value: "subido", label: "Terminada", variant: "ok", ayuda: "Subida y verificada" },
+  { value: "con_problemas", label: "Con problemas", variant: "crit", ayuda: "Se subió pero dio errores; hay un ticket abierto" },
+  { value: "revertido", label: "Revertida", variant: "crit", ayuda: "Se volvió a la versión anterior" },
+  { value: "cancelada", label: "Cancelada", variant: "outline", ayuda: "No se va a subir" },
 ];
-export const estadoActualizacion = (v: string) => ESTADOS_ACTUALIZACION.find((e) => e.value === v) ?? ESTADOS_ACTUALIZACION[1];
+export const estadoActualizacion = (v: string) => ESTADOS_ACTUALIZACION.find((e) => e.value === v) ?? ESTADOS_ACTUALIZACION[3];
+
+/** Estados en los que todavía hay trabajo por hacer. */
+export const ESTADOS_ABIERTOS: EstadoActualizacion[] = ["pendiente", "programada", "en_curso", "con_problemas"];
+export const estaAbierta = (e: string) => ESTADOS_ABIERTOS.includes(e as EstadoActualizacion);
+
+/** Los cuatro pasos del circuito normal, para la barra de progreso. */
+export const PASOS: { estado: EstadoActualizacion; label: string }[] = [
+  { estado: "pendiente", label: "Recibida" },
+  { estado: "programada", label: "Programada" },
+  { estado: "en_curso", label: "Actualizando" },
+  { estado: "subido", label: "Terminada" },
+];
+/** Índice del paso alcanzado (los desvíos cuentan como "después de subir"). */
+export function pasoActual(e: EstadoActualizacion) {
+  if (e === "con_problemas" || e === "revertido") return 3;
+  if (e === "cancelada") return -1;
+  return PASOS.findIndex((p) => p.estado === e);
+}
+
+export const PRIORIDADES: { value: Prioridad; label: string; chip: string }[] = [
+  { value: "normal", label: "Normal", chip: "bg-muted text-muted-foreground" },
+  { value: "alta", label: "Alta", chip: "bg-warn/16 text-[color-mix(in_oklab,var(--warn),var(--foreground)_25%)]" },
+  { value: "urgente", label: "Urgente", chip: "bg-crit/12 text-crit" },
+];
+export const prioridad = (v: string) => PRIORIDADES.find((p) => p.value === v) ?? PRIORIDADES[0];
+
+/** Días enteros entre una fecha (ISO) y hoy. */
+export function diasDesde(iso: string | null | undefined, hoy = new Date()) {
+  if (!iso) return 0;
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  const a = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+  const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.max(0, Math.round((a - b) / 86_400_000));
+}
+
+/** Duración legible entre dos instantes: "45 min", "2 h 10 min". */
+export function duracion(desde: string | null, hasta: string | null) {
+  if (!desde || !hasta) return null;
+  const min = Math.round((new Date(hasta).getTime() - new Date(desde).getTime()) / 60_000);
+  if (!Number.isFinite(min) || min < 0) return null;
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
+}
 
 /** Áreas típicas de un sistema; se suman las que ya se usaron. */
 export const MODULOS_SUGERIDOS = [

@@ -231,10 +231,42 @@ export async function notificarCambios(
     const actor = await one<{ full_name: string }>(`select full_name from profiles where id = $1`, [actorId]);
     const actorNombre = actor?.full_name ?? "";
 
-    if (table === "sistema_actualizaciones" && accion === "update") {
+    if (table === "sistema_actualizaciones") {
       const previo = new Map(antes.map((r) => [String(r.id), r]));
+      const ESTADOS: Record<string, string> = {
+        pendiente: "Recibida",
+        programada: "Programada",
+        en_curso: "Actualizando",
+        subido: "Terminada",
+        con_problemas: "Con problemas",
+        revertido: "Revertida",
+        cancelada: "Cancelada",
+      };
+      const avisos: Nueva[] = [];
       for (const a of filas) {
-        if (a.estado === "con_problemas" && previo.get(String(a.id))?.estado !== "con_problemas")
+        const nombre = `${String(a.sistema)}${a.version ? ` v${String(a.version)}` : ""}`;
+        const p = previo.get(String(a.id));
+        // Registro de cada paso: lo escribe el servidor, con quién lo hizo y cuándo.
+        const eventos: [string, string][] = [];
+        if (accion === "update" && p && p.estado !== a.estado)
+          eventos.push(["estado", `${ESTADOS[String(p.estado)] ?? String(p.estado)} → ${ESTADOS[String(a.estado)] ?? String(a.estado)}`]);
+        if ((accion === "insert" ? !!a.responsable_id : p && p.responsable_id !== a.responsable_id))
+          eventos.push(["responsable", a.responsable_nombre ? `Responsable: ${String(a.responsable_nombre)}` : "Sin responsable"]);
+        for (const [tipo, texto] of eventos)
+          await query(
+            `insert into sistema_actualizacion_eventos (actualizacion_id, tipo, texto, autor_id, autor_nombre) values ($1, $2, $3, $4, $5)`,
+            [a.id, tipo, texto, actorId, actorNombre],
+          ).catch(() => null);
+        if (a.responsable_id && a.responsable_id !== actorId && (accion === "insert" || p?.responsable_id !== a.responsable_id))
+          avisos.push({
+            userId: String(a.responsable_id),
+            tipo: "actualizacion",
+            titulo: `Te asignaron la actualización de ${nombre}`,
+            cuerpo: a.programada_para ? `Programada para el ${new Date(String(a.programada_para)).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" })}` : String(a.titulo ?? ""),
+            link: `/oficina?tab=actualizaciones&act=${String(a.id)}`,
+            actorNombre,
+          });
+        if (accion === "update" && a.estado === "con_problemas" && p?.estado !== "con_problemas")
           void avisoExterno("version_problemas", "⚠️", "Versión con problemas", [
             `Sistema: ${String(a.sistema)}${a.version ? ` v${String(a.version)}` : ""}`,
             a.titulo ? `Cambio: ${String(a.titulo)}` : null,
@@ -242,6 +274,7 @@ export async function notificarCambios(
             "Se abrió un ticket para seguirlo.",
           ]);
       }
+      await notificar(avisos);
       return;
     }
 

@@ -64,9 +64,10 @@ export const Route = createFileRoute("/_app/oficina")({
       },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: string; nueva?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: string; nueva?: string; act?: string } => ({
     ...(typeof s.tab === "string" ? { tab: s.tab } : {}),
     ...(s.nueva ? { nueva: String(s.nueva) } : {}),
+    ...(typeof s.act === "string" ? { act: s.act } : {}),
   }),
   component: OficinaPage,
 });
@@ -131,7 +132,7 @@ const consultaTelefonos = queryOptions({
 });
 
 function OficinaPage() {
-  const { tab: tabUrl, nueva } = Route.useSearch();
+  const { tab: tabUrl, nueva, act } = Route.useSearch();
   const [tab, setTab] = useState<TabKey>(() => (["telefonos", "insumos", "agenda", "actualizaciones"].includes(tabUrl ?? "") ? (tabUrl as TabKey) : "telefonos"));
 
   return (
@@ -165,7 +166,7 @@ function OficinaPage() {
       {tab === "telefonos" && <TelefonosPanel />}
       {tab === "insumos" && <PedidoInsumos />}
       {tab === "agenda" && <Agenda />}
-      {tab === "actualizaciones" && <Actualizaciones abrirNueva={!!nueva} />}
+      {tab === "actualizaciones" && <Actualizaciones abrirNueva={!!nueva} abrirId={act} />}
     </div>
   );
 }
