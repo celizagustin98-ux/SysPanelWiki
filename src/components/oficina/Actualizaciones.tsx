@@ -860,7 +860,9 @@ function Pasos({ a }: { a: Actualizacion }) {
   return (
     <ol className="grid grid-cols-4 gap-1" aria-label="Avance">
       {PASOS.map((p, i) => {
-        const hecho = i < actual || (i === actual && a.estado === "subido");
+        // Si se empezó sin programar, ese paso queda salteado (gris, sin tilde).
+        const salteado = i === 1 && i < actual && !a.programada_para;
+        const hecho = !salteado && (i < actual || (i === actual && a.estado === "subido"));
         const ahora = i === actual && a.estado !== "subido";
         const final = i === 3 && (a.estado === "con_problemas" || a.estado === "revertido");
         return (
@@ -872,7 +874,7 @@ function Pasos({ a }: { a: Actualizacion }) {
               {hecho && !final && <Check className="size-3 text-ok" />}
               {final ? estadoActualizacion(a.estado).label : p.label}
             </p>
-            <p className="truncate text-[10.5px] text-muted-foreground">{(i <= actual && fechas[i]) || "—"}</p>
+            <p className="truncate text-[10.5px] text-muted-foreground">{salteado ? "sin programar" : (i <= actual && fechas[i]) || "—"}</p>
           </li>
         );
       })}
@@ -1352,7 +1354,9 @@ function DialogTerminar({ a, onClose }: { a: Actualizacion; onClose: () => void 
   const guardar = async () => {
     if (!cuando) return toast.error("Indicá cuándo terminó");
     if (resultado !== "subido" && !incidencias.trim()) return toast.error("Contá qué problema hubo");
-    const fin = new Date(cuando);
+    // El campo va al minuto: si quedó antes del inicio (mismo minuto), se toma el inicio.
+    const elegido = new Date(cuando);
+    const fin = a.iniciada_at && elegido < new Date(a.iniciada_at) ? new Date(a.iniciada_at) : elegido;
     setGuardando(true);
     const ok = await mover(
       a,
