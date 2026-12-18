@@ -1,6 +1,6 @@
 {
   "name": "syswiki-panel",
-  "version": "1.34.1",
+  "version": "1.35.0",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -54,7 +54,8 @@
     "tailwind-merge": "^3.5.0",
     "tailwindcss": "^4.2.1",
     "tw-animate-css": "^1.3.4",
-    "vite-tsconfig-paths": "^6.0.2"
+    "vite-tsconfig-paths": "^6.0.2",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

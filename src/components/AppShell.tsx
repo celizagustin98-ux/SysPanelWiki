@@ -25,6 +25,8 @@ import { temaDeRuta } from "@/lib/guia";
 import { BrandLockup, BrandMark } from "@/components/brand/BrandMark";
 import { Button } from "@/components/ui/button";
 import { Notificaciones } from "@/components/Notificaciones";
+import { useMiDia } from "@/components/dashboard/MiDia";
+import { describirGuardia } from "@/lib/guardia-proxima";
 import { Bienvenida } from "@/components/Bienvenida";
 import { EscanerQR } from "@/components/activos/EscanerQR";
 import { useRoles } from "@/lib/roles";
@@ -119,6 +121,45 @@ function useServerStatus() {
   });
 }
 
+type MarcaMenu = { texto: string; tono: "crit" | "warn" | "info"; titulo: string };
+
+/** Números del menú: tickets asignados (rojo si hay vencidos) y punto en Guardias si te toca hoy o mañana. */
+function useMarcasMenu(): Record<string, MarcaMenu | undefined> {
+  const { data } = useMiDia();
+  const marcas: Record<string, MarcaMenu | undefined> = {};
+  const t = data?.tickets;
+  if (t?.abiertos)
+    marcas["/tareas"] = {
+      texto: t.abiertos > 99 ? "99+" : String(t.abiertos),
+      tono: t.vencidos ? "crit" : t.sin_tomar || t.vencen_hoy ? "warn" : "info",
+      titulo: `${t.abiertos} asignados a vos${t.vencidos ? ` · ${t.vencidos} vencidos` : ""}${t.sin_tomar ? ` · ${t.sin_tomar} sin empezar` : ""}`,
+    };
+  const g = data?.mis_guardias?.[0];
+  if (g) {
+    const d = describirGuardia(g.desde, g.hasta);
+    if (d.enCurso || d.dias <= 1) marcas["/guardias"] = { texto: "", tono: "warn", titulo: d.enCurso ? "Estás de guardia" : `Guardia: ${d.falta.toLowerCase()}` };
+  }
+  return marcas;
+}
+
+const TONO_MARCA = { crit: "bg-crit text-white", warn: "bg-warn text-black", info: "bg-primary text-primary-foreground" } as const;
+
+function MarcaNav({ marca, mini }: { marca?: MarcaMenu; mini?: boolean }) {
+  if (!marca) return null;
+  if (!marca.texto || mini)
+    return (
+      <span
+        title={marca.titulo}
+        className={cn("size-2 shrink-0 rounded-full", TONO_MARCA[marca.tono].split(" ")[0], mini ? "absolute right-1.5 top-1.5 ring-2 ring-sidebar" : "ml-auto")}
+      />
+    );
+  return (
+    <span title={marca.titulo} className={cn("num ml-auto grid min-w-[20px] place-items-center rounded-full px-1.5 text-[10.5px] font-bold leading-[18px]", TONO_MARCA[marca.tono])}>
+      {marca.texto}
+    </span>
+  );
+}
+
 export function AppShell() {
   const { profile, role, signOut, user } = useAuth();
   const marca = useMarca();
@@ -126,6 +167,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const nav = useVisibleNav();
+  const marcas = useMarcasMenu();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_KEY) === "1";
@@ -252,13 +294,14 @@ export function AppShell() {
                             active
                               ? "bg-sidebar-accent text-white"
                               : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                            mini && "justify-center px-0",
+                            mini && "relative justify-center px-0",
                           )}
                         >
                           <item.icon
                             className={cn("size-[17px] shrink-0", active ? "text-sidebar-primary" : "text-current")}
                           />
                           <span className={cn("min-w-0 truncate", mini ? "sr-only" : "aparece-tarde")}>{item.label}</span>
+                          <MarcaNav marca={marcas[item.to]} mini={mini} />
                         </Link>
                       </SidebarTooltip>
                     );
@@ -407,6 +450,7 @@ export function AppShell() {
                 >
                   <item.icon className="size-3.5" />
                   {item.label}
+                  <MarcaNav marca={marcas[item.to]} />
                 </Link>
               ))}
             </nav>

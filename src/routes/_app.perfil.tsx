@@ -27,6 +27,7 @@ import { useRoles } from "@/lib/roles";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { TelegramVinculo } from "@/components/TelegramVinculo";
+import { AvisosDispositivo } from "@/components/AvisosDispositivo";
 
 export const Route = createFileRoute("/_app/perfil")({
   head: () => ({
@@ -233,6 +234,7 @@ function PerfilPage() {
           <div className="grid gap-4 xl:grid-cols-2">
             <CambiarClave usuario={perfil.username} />
             <Preferencias />
+            <AvisosDispositivo />
             <TelegramVinculo />
           </div>
         </div>

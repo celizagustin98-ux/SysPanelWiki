@@ -14,6 +14,8 @@ SysPanelWiki/
 │   ├── serve.mjs             servidor HTTP de producción: estáticos, /api/auth, /api/system,
 │   │                         /api/updates, PDFs, rate-limit, CSP, modo mantenimiento
 │   ├── init-db.mjs           aplica schema + migraciones (npm run db:init)
+│   ├── recordatorios.mjs     recordatorios periódicos personales (tickets, resumen, guardias)
+│   ├── push.mjs              manda cada notificación nueva por push (claves VAPID en ajustes)
 │   └── bump-version.mjs, write-build-info.mjs
 │
 ├── src/

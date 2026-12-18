@@ -2,16 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+  AlertTriangle,
+  ArrowRight,
   BookOpen,
   Boxes,
   CalendarClock,
   ClipboardPlus,
   Download,
   GitBranch,
+  Hand,
   KeyRound,
   Moon,
   Phone,
   Printer,
+  Repeat,
   ScanLine,
   Settings2,
   ShoppingCart,
@@ -26,80 +30,167 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/api/client";
 import { useAuth, type Modulo } from "@/lib/auth";
 import { usePreferencias } from "@/lib/preferencias";
+import { InvitarPush } from "@/components/AvisosDispositivo";
+import { describirGuardia } from "@/lib/guardia-proxima";
 import { useInstalarApp } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 
-type MiDiaData = {
-  tickets?: { abiertos: number; vencen_hoy: number; vencidos: number; urgentes: number } | null;
+export type MiDiaData = {
+  tickets?: { abiertos: number; vencen_hoy: number; vencidos: number; urgentes: number; sin_tomar?: number } | null;
   guardia_hoy?: string | null;
-  mi_proxima?: string | null;
+  mis_guardias?: { id: string; desde: string; hasta: string; operador_nombre: string }[];
   pedidos?: number;
   versiones_pendientes?: number;
+  mis_versiones?: number;
+  intercambios?: number;
 };
 
-const dia = (f: string) => {
-  const d = new Date(`${f}T00:00:00`);
-  const hoy = new Date();
-  const man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
-  if (d.toDateString() === hoy.toDateString()) return "hoy";
-  if (d.toDateString() === man.toDateString()) return "mañana";
-  return d.toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "numeric" });
+/** Resumen personal (tickets, guardias, pendientes). Lo comparten el inicio y los números del menú. */
+export function useMiDia() {
+  return useQuery({
+    queryKey: ["mi_dia"],
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: true,
+    queryFn: async () => ((await api.rpc("mi_dia")).data ?? {}) as MiDiaData,
+  });
+}
+
+type Pendiente = { to: string; search?: Record<string, string>; icon: LucideIcon; texto: string; tono?: "crit" | "warn" | "ok" };
+
+const s = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+
+function pendientes(data: MiDiaData): Pendiente[] {
+  const items: Pendiente[] = [];
+  const t = data.tickets;
+  if (t) {
+    if (!t.abiertos) items.push({ to: "/tareas", icon: Ticket, texto: "No tenés tickets asignados", tono: "ok" });
+    else {
+      items.push({
+        to: "/tareas",
+        icon: Ticket,
+        texto: `${t.abiertos} ${s(t.abiertos, "ticket asignado", "tickets asignados")} a vos`,
+        tono: t.vencidos ? "crit" : t.urgentes || t.vencen_hoy ? "warn" : undefined,
+      });
+      if (t.vencidos) items.push({ to: "/tareas", icon: AlertTriangle, texto: `${t.vencidos} ${s(t.vencidos, "vencido", "vencidos")}: pasaron su fecha`, tono: "crit" });
+      if (t.vencen_hoy) items.push({ to: "/tareas", icon: Timer, texto: `${t.vencen_hoy} ${s(t.vencen_hoy, "vence", "vencen")} hoy`, tono: "warn" });
+      if (t.sin_tomar) items.push({ to: "/tareas", icon: Hand, texto: `${t.sin_tomar} sin empezar: tomalos`, tono: "warn" });
+    }
+  }
+  if (data.mis_versiones)
+    items.push({ to: "/oficina", search: { tab: "actualizaciones" }, icon: GitBranch, texto: `${data.mis_versiones} ${s(data.mis_versiones, "actualización a tu cargo", "actualizaciones a tu cargo")}`, tono: "warn" });
+  else if (data.versiones_pendientes)
+    items.push({ to: "/oficina", search: { tab: "actualizaciones" }, icon: GitBranch, texto: `${data.versiones_pendientes} ${s(data.versiones_pendientes, "versión para subir", "versiones para subir")}` });
+  if (data.intercambios) items.push({ to: "/guardias", icon: Repeat, texto: `${data.intercambios} ${s(data.intercambios, "intercambio de guardia", "intercambios de guardia")} para aprobar`, tono: "warn" });
+  if (data.pedidos) items.push({ to: "/oficina", search: { tab: "insumos" }, icon: ShoppingCart, texto: `${data.pedidos} ${s(data.pedidos, "pedido tuyo", "pedidos tuyos")} en curso` });
+  return items;
+}
+
+const TONO_FILA: Record<NonNullable<Pendiente["tono"]>, string> = {
+  crit: "text-crit",
+  warn: "text-[color-mix(in_oklab,var(--warn),var(--foreground)_25%)]",
+  ok: "text-ok",
 };
 
-/** Lo de cada uno en una franja: mis tickets, la guardia, mis pedidos y lo que está esperando. */
+/** "Tu día" en el inicio: lo que tenés pendiente y cuándo te toca la guardia. */
 export function MiDia() {
   const { profile } = useAuth();
   const { puede, instalar } = useInstalarApp();
-  const { data } = useQuery({
-    queryKey: ["mi_dia"],
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
-    queryFn: async () => ((await api.rpc("mi_dia")).data ?? {}) as MiDiaData,
-  });
+  const { data } = useMiDia();
   if (!data) return null;
-  const yo = (profile?.full_name ?? "").trim().toLowerCase();
-  const deGuardiaHoy = !!data.guardia_hoy && data.guardia_hoy.trim().toLowerCase() === yo;
-  const items: { to: string; search?: Record<string, string>; icon: LucideIcon; texto: string; tono?: "crit" | "warn" | "ok" }[] = [];
-  if (data.tickets) {
-    const t = data.tickets;
-    items.push({
-      to: "/tareas",
-      icon: Ticket,
-      texto: t.abiertos ? `${t.abiertos} ticket${t.abiertos === 1 ? "" : "s"} tuyo${t.abiertos === 1 ? "" : "s"}${t.vencidos ? ` · ${t.vencidos} vencido${t.vencidos === 1 ? "" : "s"}` : t.vencen_hoy ? ` · ${t.vencen_hoy} vence${t.vencen_hoy === 1 ? "" : "n"} hoy` : ""}` : "Sin tickets asignados",
-      tono: t.vencidos ? "crit" : t.vencen_hoy || t.urgentes ? "warn" : "ok",
-    });
-  }
-  if (deGuardiaHoy) items.push({ to: "/guardias", icon: Moon, texto: "Esta noche estás de guardia", tono: "warn" });
-  else if (data.guardia_hoy) items.push({ to: "/guardias", icon: Moon, texto: `Guardia de hoy: ${data.guardia_hoy}` });
-  if (data.mi_proxima && !deGuardiaHoy) items.push({ to: "/guardias", icon: CalendarClock, texto: `Tu próxima guardia: ${dia(data.mi_proxima)}` });
-  if (data.pedidos) items.push({ to: "/oficina", search: { tab: "insumos" }, icon: ShoppingCart, texto: `${data.pedidos} pedido${data.pedidos === 1 ? "" : "s"} tuyo${data.pedidos === 1 ? "" : "s"} en curso` });
-  if (data.versiones_pendientes)
-    items.push({ to: "/oficina", search: { tab: "actualizaciones" }, icon: GitBranch, texto: `${data.versiones_pendientes} versión${data.versiones_pendientes === 1 ? "" : "es"} para subir`, tono: "warn" });
-  if (!items.length && !puede) return null;
+  const items = pendientes(data);
+  const guardias = data.mis_guardias ?? [];
+  const proxima = guardias[0] ? describirGuardia(guardias[0].desde, guardias[0].hasta) : null;
+  const siguientes = guardias.slice(1, 4);
+  const nombre = (profile?.full_name ?? "").split(" ")[0];
+  const hoy = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const destacada = proxima && proxima.dias <= 1;
 
   return (
-    <div className="panel flex flex-wrap items-center gap-2 px-3 py-2.5">
-      <p className="eyebrow mr-1">Mi día</p>
-      {items.map((it) => (
+    <section className="panel overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5">
+        <p className="eyebrow">Tu día</p>
+        <span className="text-xs text-muted-foreground first-letter:uppercase">
+          {nombre ? `${nombre} · ` : ""}
+          {hoy}
+        </span>
+        {puede && (
+          <Button size="sm" variant="outline" className="ml-auto h-7 rounded-full text-xs" onClick={() => void instalar()}>
+            <Download className="size-3.5" /> Instalar app
+          </Button>
+        )}
+      </div>
+      <div className="grid md:grid-cols-[1fr_minmax(260px,340px)]">
+        <ul className="divide-y divide-border/60">
+          {items.map((it) => (
+            <li key={it.texto}>
+              <Link
+                to={it.to}
+                search={it.search as never}
+                className="fila-clic group flex items-center gap-3 px-4 py-2.5 text-[13.5px] transition-colors hover:bg-primary/5"
+              >
+                <it.icon className={cn("size-4 shrink-0", it.tono ? TONO_FILA[it.tono] : "text-primary")} />
+                <span className={cn("min-w-0 flex-1", it.tono === "crit" && "font-semibold text-crit")}>{it.texto}</span>
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+              </Link>
+            </li>
+          ))}
+          {data.guardia_hoy && !proxima?.enCurso && !(proxima && proxima.dias === 0) && (
+            <li className="flex items-center gap-3 px-4 py-2.5 text-[13px] text-muted-foreground">
+              <Moon className="size-4 shrink-0" /> Guardia de hoy: <span className="font-medium text-foreground">{data.guardia_hoy}</span>
+            </li>
+          )}
+        </ul>
+
         <Link
-          key={it.texto}
-          to={it.to}
-          search={it.search as never}
+          to="/guardias"
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors hover:border-primary/50 hover:bg-primary/8",
-            it.tono === "crit" ? "border-crit/40 text-crit" : it.tono === "warn" ? "border-warn/45 text-[color-mix(in_oklab,var(--warn),var(--foreground)_25%)]" : "border-border text-foreground",
+            "flex flex-col gap-2 border-t border-border/70 px-4 py-3 transition-colors hover:bg-primary/5 md:border-l md:border-t-0",
+            destacada && "bg-warn/8",
           )}
         >
-          <it.icon className="size-3.5" />
-          {it.texto}
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <CalendarClock className="size-3.5" /> Tus guardias
+          </p>
+          {proxima ? (
+            <>
+              <div className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <p className={cn("text-lg font-semibold leading-tight", destacada && "text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]")}>
+                    {proxima.enCurso ? "Estás de guardia" : proxima.dia}
+                  </p>
+                  <p className="num text-sm text-muted-foreground">{proxima.enCurso ? `hasta las ${proxima.horario.split(" a ")[1]}` : proxima.horario}</p>
+                </div>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold",
+                    destacada ? "bg-warn/20 text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]" : "bg-primary/12 text-primary",
+                  )}
+                >
+                  {proxima.dias === 1 && !proxima.enCurso ? proxima.fecha : proxima.falta}
+                </span>
+              </div>
+              {siguientes.length > 0 && (
+                <ul className="space-y-0.5 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                  {siguientes.map((g) => {
+                    const d = describirGuardia(g.desde, g.hasta);
+                    return (
+                      <li key={g.id} className="flex justify-between gap-2">
+                        <span>{d.dia}</span>
+                        <span className="num">{d.horario}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-[13px] text-muted-foreground">No tenés guardias cargadas en los próximos 60 días.</p>
+          )}
         </Link>
-      ))}
-      {puede && (
-        <Button size="sm" variant="outline" className="ml-auto h-7 rounded-full text-xs" onClick={() => void instalar()}>
-          <Download className="size-3.5" /> Instalar app
-        </Button>
-      )}
-    </div>
+      </div>
+      <InvitarPush />
+    </section>
   );
 }
 
