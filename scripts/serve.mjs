@@ -23,6 +23,8 @@ import {
 } from "./respaldos.mjs";
 import { asegurarClave, confirmarCopiaClave, estadoClave, recifrarSecretos, textoCopiaClave } from "./clave-cifrado.mjs";
 import { iniciarBot } from "./bot.mjs";
+import { iniciarPush } from "./push.mjs";
+import { iniciarRecordatorios } from "./recordatorios.mjs";
 import {
   datosInforme,
   enviarInforme,
@@ -1543,6 +1545,8 @@ const server = createServer(async (req, res) => {
 server.listen(port, host, () => {
   iniciarRespaldoDiario();
   iniciarBot({ one, query });
+  iniciarPush({ one, query });
+  iniciarRecordatorios({ one, query });
   iniciarInformeMensual({ one, query });
   setTimeout(() => void generarMantenimientos(), 90_000).unref();
   setInterval(() => void generarMantenimientos(), 60 * 60_000).unref();

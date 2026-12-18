@@ -5,7 +5,10 @@ import { AlertTriangle, Bell, BellRing, BookOpen, Boxes, CheckCheck, KeyRound, M
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api/client";
+import { usePush } from "@/components/AvisosDispositivo";
+import { pushActivo } from "@/lib/push";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 type Notif = { id: string; tipo: string; titulo: string; cuerpo: string | null; link: string | null; leida: boolean; actor_nombre: string | null; created_at: string };
 type Alerta = { id: string; tipo: string; tono: "crit" | "warn" | "info"; titulo: string; cuerpo: string; link: string };
@@ -40,6 +43,7 @@ export function Notificaciones({ className }: { className?: string }) {
   const [tab, setTab] = useState<"mias" | "area">("mias");
   const [sonando, setSonando] = useState(false);
   const vistos = useRef<Set<string> | null>(null);
+  const push = usePush();
   const [permiso, setPermiso] = useState<NotificationPermission | "no">(() =>
     typeof Notification === "undefined" ? "no" : Notification.permission,
   );
@@ -51,7 +55,7 @@ export function Notificaciones({ className }: { className?: string }) {
       if (error) throw error;
       return data ?? { items: [], no_leidas: 0, alertas: [] };
     },
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
     staleTime: 20_000,
   });
@@ -72,7 +76,29 @@ export function Notificaciones({ className }: { className?: string }) {
     nuevas.forEach((n) => vistos.current!.add(n.id));
     if (!nuevas.length) return;
     setSonando(true);
-    if (permiso === "granted" && document.visibilityState !== "visible") {
+    // Lo nuevo también cambia los números del menú y "Tu día".
+    void qc.invalidateQueries({ queryKey: ["mi_dia"] });
+    if (document.visibilityState === "visible") {
+      // Usando el sistema: aviso emergente con el botón para ir directo.
+      for (const n of nuevas.slice(0, 3)) {
+        toast(n.titulo, {
+          id: `notif-${n.id}`,
+          description: n.cuerpo ?? undefined,
+          icon: (() => {
+            const Icono = ICONO[n.tipo] ?? Bell;
+            return <Icono className="size-4 text-primary" />;
+          })(),
+          duration: 12_000,
+          action: n.link ? { label: "Ver", onClick: () => void abrir(n.link, n.id) } : undefined,
+        });
+      }
+      if (nuevas.length > 3)
+        toast(`Y ${nuevas.length - 3} aviso${nuevas.length - 3 === 1 ? "" : "s"} más`, { description: "Están en la campanita.", duration: 8_000 });
+      return;
+    }
+    // Con las notificaciones push activas en este dispositivo, el aviso ya llega por ahí.
+    if (pushActivo()) return;
+    if (permiso === "granted") {
       for (const n of nuevas.slice(0, 3)) {
         try {
           new Notification(n.titulo, { body: n.cuerpo ?? undefined, tag: n.id, icon: "/favicon.svg" });
@@ -208,18 +234,19 @@ export function Notificaciones({ className }: { className?: string }) {
           )}
         </div>
 
-        {permiso === "default" && (
+        {push.estado === "inactivo" && (
           <div className="border-t border-border p-3">
             <Button
               variant="outline"
               size="sm"
               className="w-full"
+              disabled={push.ocupado}
               onClick={async () => {
-                const r = await Notification.requestPermission();
-                setPermiso(r);
+                await push.activar();
+                if (typeof Notification !== "undefined") setPermiso(Notification.permission);
               }}
             >
-              <BellRing /> Activar avisos de escritorio
+              <BellRing /> Recibir los avisos en este dispositivo
             </Button>
           </div>
         )}

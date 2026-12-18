@@ -213,6 +213,29 @@ export async function usuarioDeOperario(nombre: unknown): Promise<string | null>
   return candidatos.length === 1 ? candidatos[0].id : null;
 }
 
+export type GuardiaMia = { id: string; desde: string; hasta: string; operador_nombre: string };
+
+/**
+ * Próximas guardias de un usuario (incluida la que está en curso), en los próximos `dias`.
+ * Reconoce el nombre de la planilla aunque esté escrito distinto ("CELIZ AGUSTIN" = "Agustín Celiz").
+ */
+export async function guardiasDeUsuario(userId: string, dias = 60, limite = 6): Promise<GuardiaMia[]> {
+  const filas = await query<GuardiaMia & { operador_id: string | null }>(
+    `select id, desde, hasta, operador_nombre, operador_id from guardias
+      where hasta > now() and desde < now() + $1 * interval '1 day'
+        and coalesce(notas, '') not ilike '%vacacion%'
+      order by desde limit 400`,
+    [dias],
+  ).catch(() => ({ rows: [] as (GuardiaMia & { operador_id: string | null })[] }));
+  const deQuien = new Map<string, string | null>();
+  for (const nombre of new Set(filas.rows.filter((g) => !g.operador_id).map((g) => g.operador_nombre)))
+    deQuien.set(nombre, await usuarioDeOperario(nombre));
+  return filas.rows
+    .filter((g) => (g.operador_id ? g.operador_id === userId : deQuien.get(g.operador_nombre) === userId))
+    .slice(0, limite)
+    .map(({ id, desde, hasta, operador_nombre }) => ({ id, desde, hasta, operador_nombre }));
+}
+
 const fechaCortaAr = (f: unknown) => {
   const s = f instanceof Date ? f.toISOString().slice(0, 10) : String(f ?? "").slice(0, 10);
   const [a, m, d] = s.split("-");

@@ -11,6 +11,7 @@ import {
   getUserRole,
   hasModulePermission,
   invalidateAuthCache,
+  isAdmin,
   invalidatePermissionCache,
   one,
   pool,
@@ -27,6 +28,7 @@ import {
   EVENTOS_EXTERNOS,
   alertasArea,
   avisoExterno,
+  guardiasDeUsuario,
   notificar,
   notificarCambios,
 } from "@/backend/core/notificaciones";
@@ -1076,11 +1078,14 @@ export const apiRpc = createServerFn({ method: "POST" })
           `select count(*)::int abiertos,
                   count(*) filter (where vence_el = current_date)::int vencen_hoy,
                   count(*) filter (where vence_el < current_date)::int vencidos,
-                  count(*) filter (where prioridad in ('critica', 'alta'))::int urgentes
+                  count(*) filter (where prioridad in ('critica', 'alta'))::int urgentes,
+                  count(*) filter (where estado = 'asignado')::int sin_tomar
              from tareas where asignado_a = $1 and estado not in ('resuelto', 'cerrado', 'cancelado')`,
           [uid],
         ).catch(() => null);
       }
+      // Las guardias propias se muestran siempre (es el turno de cada uno, aunque no vea el módulo).
+      r.mis_guardias = await guardiasDeUsuario(uid, 60, 5).catch(() => []);
       if (await hasModulePermission(uid, "guardias", "ver")) {
         r.guardia_hoy =
           (
@@ -1088,17 +1093,21 @@ export const apiRpc = createServerFn({ method: "POST" })
               `select operador_nombre from guardias where desde::date <= current_date and hasta::date > current_date and coalesce(notas, '') not ilike '%vacacion%' order by desde desc limit 1`,
             ).catch(() => null)
           )?.operador_nombre ?? null;
-        r.mi_proxima = nombre
-          ? ((
-              await one<{ d: string }>(
-                `select to_char(desde::date, 'YYYY-MM-DD') d from guardias
-                where lower(trim(operador_nombre)) = $1 and desde::date >= current_date and coalesce(notas, '') not ilike '%vacacion%'
-                order by desde limit 1`,
-                [nombre],
-              ).catch(() => null)
-            )?.d ?? null)
-          : null;
       }
+      if (await isAdmin(uid).catch(() => false))
+        r.intercambios =
+          (
+            await one<{ n: number }>(
+              `select count(*)::int n from guardia_intercambios where estado = 'pendiente'`,
+            ).catch(() => null)
+          )?.n ?? 0;
+      r.mis_versiones =
+        (
+          await one<{ n: number }>(
+            `select count(*)::int n from sistema_actualizaciones where responsable_id = $1 and estado in ('pendiente', 'programada', 'en_curso', 'con_problemas')`,
+            [uid],
+          ).catch(() => null)
+        )?.n ?? 0;
       if (await hasModulePermission(uid, "oficina", "ver")) {
         r.pedidos =
           (
@@ -2943,6 +2952,72 @@ export const apiRpc = createServerFn({ method: "POST" })
         await query(`update notificaciones set leida = true where user_id = $1 and not leida`, [
           session.user.id,
         ]);
+      return { data: null, error: null };
+    }
+    // ── Notificaciones push (las manda el servidor en segundo plano, ver scripts/push.mjs) ──
+    if (data.name === "push_clave") {
+      const v = await one<{ valor: { publica?: string } | null }>(
+        `select valor from ajustes where clave = 'push_vapid'`,
+      ).catch(() => null);
+      if (!v?.valor?.publica)
+        throw new Error("El servidor todavía no tiene las notificaciones push listas. Reiniciá Nodara.");
+      return { data: { clave: v.valor.publica }, error: null };
+    }
+    if (data.name === "push_suscribir") {
+      const endpoint = String(data.args?._endpoint ?? "");
+      const p256dh = String(data.args?._p256dh ?? "");
+      const auth = String(data.args?._auth ?? "");
+      if (!/^https:\/\//.test(endpoint) || !p256dh || !auth)
+        throw new Error("Datos de suscripción inválidos");
+      const dispositivo = String(data.args?._dispositivo ?? "").slice(0, 80) || null;
+      await query(
+        `insert into push_suscripciones (user_id, endpoint, p256dh, auth, dispositivo) values ($1, $2, $3, $4, $5)
+         on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+           dispositivo = excluded.dispositivo, created_at = now()`,
+        [session.user.id, endpoint, p256dh, auth, dispositivo],
+      );
+      await notificar([
+        {
+          userId: session.user.id,
+          tipo: "info",
+          titulo: "Notificaciones activadas",
+          cuerpo: `Desde ahora los avisos te llegan a ${dispositivo ?? "este dispositivo"}, aunque Nodara esté cerrado.`,
+          link: "/perfil",
+        },
+      ]);
+      return { data: null, error: null };
+    }
+    if (data.name === "push_desuscribir") {
+      await query(`delete from push_suscripciones where user_id = $1 and endpoint = $2`, [
+        session.user.id,
+        String(data.args?._endpoint ?? ""),
+      ]);
+      return { data: null, error: null };
+    }
+    if (data.name === "push_dispositivos") {
+      const r = await query(
+        `select id, dispositivo, created_at, ultimo_ok from push_suscripciones where user_id = $1 order by created_at desc`,
+        [session.user.id],
+      );
+      return { data: r.rows, error: null };
+    }
+    if (data.name === "push_quitar_dispositivo") {
+      await query(`delete from push_suscripciones where user_id = $1 and id = $2`, [
+        session.user.id,
+        String(data.args?._id ?? ""),
+      ]);
+      return { data: null, error: null };
+    }
+    if (data.name === "push_probar") {
+      await notificar([
+        {
+          userId: session.user.id,
+          tipo: "info",
+          titulo: "Prueba de notificación",
+          cuerpo: "Si ves esto en tu celular o en la compu, los avisos llegan bien.",
+          link: "/perfil",
+        },
+      ]);
       return { data: null, error: null };
     }
     if (data.name === "verificar_clave") {
