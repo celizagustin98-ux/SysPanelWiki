@@ -7,7 +7,6 @@ import {
   Download,
   GitBranch,
   Hand,
-  Moon,
   Repeat,
   ShoppingCart,
   Ticket,
@@ -122,11 +121,6 @@ export function MiDia() {
               </Link>
             </li>
           ))}
-          {data.guardia_hoy && !proxima?.enCurso && !(proxima && proxima.dias === 0) && (
-            <li className="flex items-center gap-3 px-4 py-2.5 text-[13px] text-muted-foreground">
-              <Moon className="size-4 shrink-0" /> Guardia de hoy: <span className="font-medium text-foreground">{data.guardia_hoy}</span>
-            </li>
-          )}
         </ul>
 
         <Link
