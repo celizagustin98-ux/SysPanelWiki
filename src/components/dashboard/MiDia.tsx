@@ -1,35 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
-  BookOpen,
-  Boxes,
   CalendarClock,
-  ClipboardPlus,
   Download,
   GitBranch,
   Hand,
-  KeyRound,
   Moon,
-  Phone,
-  Printer,
   Repeat,
-  ScanLine,
-  Settings2,
   ShoppingCart,
   Ticket,
   Timer,
-  TrendingDown,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
-import { useAuth, type Modulo } from "@/lib/auth";
-import { usePreferencias } from "@/lib/preferencias";
+import { useAuth } from "@/lib/auth";
 import { InvitarPush } from "@/components/AvisosDispositivo";
 import { describirGuardia } from "@/lib/guardia-proxima";
 import { useInstalarApp } from "@/lib/pwa";
@@ -191,106 +178,5 @@ export function MiDia() {
       </div>
       <InvitarPush />
     </section>
-  );
-}
-
-type Acceso = { id: string; label: string; to: string; search?: Record<string, string>; icon: LucideIcon; modulo: Modulo | null; admin?: boolean };
-
-/** Todo lo que se puede poner como acceso rápido: módulos y acciones directas. */
-export const ACCESOS: Acceso[] = [
-  { id: "nuevo-ticket", label: "Nuevo ticket", to: "/tareas", search: { nuevo: "1" }, icon: ClipboardPlus, modulo: "tareas" },
-  { id: "tickets", label: "Bandeja de tickets", to: "/tareas", icon: Ticket, modulo: "tareas" },
-  { id: "rafaga", label: "Escaneo en ráfaga", to: "/inventario", search: { rafaga: "1" }, icon: ScanLine, modulo: "inventario" },
-  { id: "activos", label: "Activos IT", to: "/inventario", icon: Boxes, modulo: "inventario" },
-  { id: "toners", label: "Tóners", to: "/toners", icon: Printer, modulo: "toners" },
-  { id: "consumo", label: "Consumo de tóners", to: "/toners", search: { tab: "consumo" }, icon: TrendingDown, modulo: "toners" },
-  { id: "pedido", label: "Pedido de compra", to: "/oficina", search: { tab: "insumos" }, icon: ShoppingCart, modulo: "oficina" },
-  { id: "version", label: "Registrar versión", to: "/oficina", search: { tab: "actualizaciones", nueva: "1" }, icon: GitBranch, modulo: "oficina" },
-  { id: "telefonos", label: "Teléfonos internos", to: "/oficina", icon: Phone, modulo: "oficina" },
-  { id: "guardias", label: "Guardias", to: "/guardias", icon: CalendarClock, modulo: "guardias" },
-  { id: "extras", label: "Horas extras", to: "/guardias", search: { tab: "horarios" }, icon: Timer, modulo: "guardias" },
-  { id: "instructivos", label: "Instructivos", to: "/instructivos", icon: BookOpen, modulo: "instructivos" },
-  { id: "credenciales", label: "Credenciales", to: "/credenciales", icon: KeyRound, modulo: "credenciales" },
-  { id: "configuracion", label: "Configuración", to: "/configuracion", icon: Settings2, modulo: null, admin: true },
-];
-const POR_DEFECTO = ["nuevo-ticket", "tickets", "pedido", "toners", "instructivos", "activos"];
-
-/** Accesos rápidos del inicio, elegidos por cada usuario. */
-export function AccesosRapidos() {
-  const { can, isAdmin } = useAuth();
-  const { prefs, guardar, isLoading } = usePreferencias();
-  const [editando, setEditando] = useState(false);
-  const [borrador, setBorrador] = useState<string[]>([]);
-  const disponibles = ACCESOS.filter((a) => (a.admin ? isAdmin : !a.modulo || can(a.modulo, "view")));
-  const elegidos = (prefs.accesos ?? POR_DEFECTO).map((id) => disponibles.find((a) => a.id === id)).filter((a): a is Acceso => !!a);
-  if (isLoading) return null;
-
-  return (
-    <div>
-      <div className="mb-2.5 flex items-center justify-between">
-        <p className="eyebrow">Accesos rápidos</p>
-        <button
-          type="button"
-          className="text-xs text-primary hover:underline"
-          onClick={() => {
-            setBorrador(elegidos.map((a) => a.id));
-            setEditando(true);
-          }}
-        >
-          Personalizar
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {elegidos.map((a) => (
-          <Link key={a.id} to={a.to} search={a.search as never} className="panel panel-hover group flex items-center gap-2.5 px-3 py-2.5 text-[13px] font-medium">
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary transition-transform group-hover:scale-110">
-              <a.icon className="size-3.5" />
-            </span>
-            <span className="min-w-0 truncate">{a.label}</span>
-          </Link>
-        ))}
-      </div>
-      <Dialog open={editando} onOpenChange={setEditando}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Tus accesos rápidos</DialogTitle>
-            <DialogDescription>Elegí hasta 12. Aparecen en el orden en que los marcás.</DialogDescription>
-          </DialogHeader>
-          <ul className="grid gap-1 sm:grid-cols-2">
-            {disponibles.map((a) => {
-              const pos = borrador.indexOf(a.id);
-              return (
-                <li key={a.id}>
-                  <button
-                    type="button"
-                    onClick={() => setBorrador((b) => (pos >= 0 ? b.filter((x) => x !== a.id) : b.length >= 12 ? b : [...b, a.id]))}
-                    className={cn("fila-clic flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[13px]", pos >= 0 ? "border-primary/50 bg-primary/8" : "border-border")}
-                  >
-                    <a.icon className="size-4 shrink-0 text-primary" />
-                    <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                    {pos >= 0 && <span className="num grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{pos + 1}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setBorrador(POR_DEFECTO)}>
-              Restablecer
-            </Button>
-            <Button
-              onClick={async () => {
-                const { error } = await guardar({ accesos: borrador });
-                if (error) return toast.error(error.message);
-                toast.success("Accesos guardados");
-                setEditando(false);
-              }}
-            >
-              Guardar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
   );
 }

@@ -22,7 +22,7 @@ import { coversNight, isVacacion, parseLocal } from "@/components/guardias/domai
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { AccesosRapidos, MiDia } from "@/components/dashboard/MiDia";
+import { MiDia } from "@/components/dashboard/MiDia";
 
 export const Route = createFileRoute("/_app/dashboard")({
   ssr: false,
@@ -442,8 +442,6 @@ function Dashboard() {
           empty="Cola vacía: no hay tickets abiertos."
         />
       </div>
-
-      <AccesosRapidos />
     </div>
   );
 }
