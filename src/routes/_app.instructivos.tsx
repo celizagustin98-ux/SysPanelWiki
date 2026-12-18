@@ -380,7 +380,7 @@ function InstructivosPage() {
     >
       <PageHeader
         title="Instructivos"
-        description="El manual del área: procedimientos, guías y checklists. Buscá por título, etiqueta o texto dentro del PDF."
+        description="El manual del área: procedimientos, guías y checklists."
         action={
           canWrite ? (
             <div className="flex gap-2">

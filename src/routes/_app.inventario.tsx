@@ -32,6 +32,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -61,7 +62,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
@@ -81,12 +81,12 @@ import {
 } from "@/components/ui/table";
 import { ThOrden, useOrden } from "@/components/tabla/Tabla";
 import { ImprimirEtiquetas } from "@/components/activos/ImprimirEtiquetas";
+import { FranjaNumeros } from "@/components/FranjaNumeros";
 import { etiquetasMarcar, qrAjustes } from "@/backend/api/qr.functions";
 import { imprimirEtiquetas, type FormatoEtiqueta } from "@/lib/etiquetas";
 import { imprimirHtml } from "@/lib/imprimir";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
-import { StatTile } from "@/components/StatTile";
 import { cn } from "@/lib/utils";
 import { EscaneoRafaga, MoverActivos } from "@/components/activos/Lote";
 import { estadoInfo, garantiaInfo, diasHasta } from "@/components/activos/catalogo";
@@ -742,8 +742,7 @@ function controlBadgeVariant(item: Item): "default" | "secondary" | "destructive
   return "secondary";
 }
 
-function ImportDialog({ onDone }: { onDone: () => void }) {
-  const [open, setOpen] = useState(false);
+function ImportDialog({ onDone, open, setOpen }: { onDone: () => void; open: boolean; setOpen: (v: boolean) => void }) {
   const [fileName, setFileName] = useState("");
   const [previewCount, setPreviewCount] = useState(0);
   const [records, setRecords] = useState<ItemPayload[]>([]);
@@ -798,11 +797,6 @@ function ImportDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) reset(); }}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <Upload className="size-4" /> Importar
-        </Button>
-      </DialogTrigger>
       <DialogContent className="max-h-[calc(var(--av)*0.92)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Importación masiva</DialogTitle>
@@ -1032,6 +1026,7 @@ function InventarioPage() {
   const [mant, setMant] = useState("todos");
   const { rafaga: rafagaUrl } = Route.useSearch();
   const [rafaga, setRafaga] = useState(!!rafagaUrl);
+  const [importando, setImportando] = useState(false);
   const [moviendo, setMoviendo] = useState<string[] | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [page, setPage] = useState(1);
@@ -1244,7 +1239,7 @@ function InventarioPage() {
     <div className="space-y-3.5">
       <PageHeader
         title="Activos IT"
-        description="Planilla técnica, asignaciones, reparaciones y controles de cada equipo."
+        description="Equipos, asignaciones, reparaciones y controles."
         action={
           <div className="flex items-center gap-2">
             <DropdownMenu>
@@ -1267,6 +1262,17 @@ function InventarioPage() {
                 <DropdownMenuItem onClick={() => printRows(rows)}>
                   <Printer /> Listado para imprimir
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/inventario-auditoria">
+                    <ClipboardList /> Auditoría de inventario
+                  </Link>
+                </DropdownMenuItem>
+                {canWrite && (
+                  <DropdownMenuItem onClick={() => setImportando(true)}>
+                    <Upload /> Importar desde Excel
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
             <ImprimirEtiquetas
@@ -1282,15 +1288,10 @@ function InventarioPage() {
             />
             {canEdit && (
               <Button variant="outline" onClick={() => setRafaga(true)} title="Escanear varias etiquetas seguidas">
-                <ScanLine /> Ráfaga
+                <ScanLine /> Escanear
               </Button>
             )}
-            <Button variant="outline" asChild>
-              <Link to="/inventario-auditoria">
-                <ClipboardList /> Auditoría
-              </Link>
-            </Button>
-            {canWrite && <ImportDialog onDone={refresh} />}
+            {canWrite && <ImportDialog onDone={refresh} open={importando} setOpen={setImportando} />}
             {canWrite && canCreate && (
               <ActivoDialog
                 codigos={codigos}
@@ -1308,36 +1309,15 @@ function InventarioPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5 stagger">
-        {[
-          { label: "Activos", value: data.length, hint: `${enUso} en uso · ${enDeposito} en depósito`, tone: "neutral" as const, filtro: "todos" },
-          { label: "En reparación", value: enReparacion, hint: "servicio técnico", tone: enReparacion ? ("warn" as const) : ("ok" as const), filtro: "En reparación" },
-          { label: "Fuera de servicio", value: fueraServicio, hint: "sin funcionar", tone: fueraServicio ? ("crit" as const) : ("ok" as const), filtro: "Fuera de servicio" },
-          { label: "Garantía por vencer", value: garantiaPorVencer, hint: "próximos 90 días", tone: garantiaPorVencer ? ("warn" as const) : ("neutral" as const), filtro: "garantia" },
-          { label: "Control vencido", value: control180, hint: `${sinControl} sin controlar`, tone: control180 ? ("crit" as const) : ("ok" as const), filtro: "control" },
-        ].map((k) => (
-          <button
-            key={k.label}
-            type="button"
-            disabled={!k.filtro}
-            onClick={() => {
-              if (k.filtro === "control") setControl(control === "vencido_180" ? "todos" : "vencido_180");
-              else if (k.filtro === "garantia") setGarantia(garantia === "por_vencer" ? "todos" : "por_vencer");
-              else if (k.filtro) setEstado(estado === k.filtro || k.filtro === "todos" ? "todos" : k.filtro);
-              setPage(1);
-            }}
-            className={cn(
-              "text-left transition-transform disabled:cursor-default enabled:hover:-translate-y-0.5",
-              ((k.filtro === "control" && control === "vencido_180") ||
-                (k.filtro === "garantia" && garantia === "por_vencer") ||
-                (k.filtro && k.filtro !== "todos" && k.filtro !== "garantia" && estado === k.filtro)) &&
-                "rounded-xl ring-2 ring-primary",
-            )}
-          >
-            <StatTile label={k.label} value={k.value} hint={k.hint} tone={k.tone} className="h-full py-3" />
-          </button>
-        ))}
-      </div>
+      <FranjaNumeros
+        celdas={[
+          { label: "Activos", valor: data.length, detalle: `${enUso} en uso · ${enDeposito} en depósito`, onClick: () => { setEstado("todos"); setControl("todos"); setGarantia("todos"); setPage(1); } },
+          { label: "En reparación", valor: enReparacion, detalle: "servicio técnico", tono: enReparacion ? "warn" : "ok", activo: estado === "En reparación", onClick: () => { setEstado(estado === "En reparación" ? "todos" : "En reparación"); setPage(1); } },
+          { label: "Fuera de servicio", valor: fueraServicio, detalle: "sin funcionar", tono: fueraServicio ? "crit" : "ok", activo: estado === "Fuera de servicio", onClick: () => { setEstado(estado === "Fuera de servicio" ? "todos" : "Fuera de servicio"); setPage(1); } },
+          { label: "Garantía por vencer", valor: garantiaPorVencer, detalle: "próximos 90 días", tono: garantiaPorVencer ? "warn" : "neutral", activo: garantia === "por_vencer", onClick: () => { setGarantia(garantia === "por_vencer" ? "todos" : "por_vencer"); setPage(1); } },
+          { label: "Control vencido", valor: control180, detalle: `${sinControl} sin controlar`, tono: control180 ? "crit" : "ok", activo: control === "vencido_180", onClick: () => { setControl(control === "vencido_180" ? "todos" : "vencido_180"); setPage(1); } },
+        ]}
+      />
 
       <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
         {[["todos", data.length] as const, ...categoriasConteo].map(([cat, n]) => {
@@ -1496,8 +1476,8 @@ function InventarioPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="num block text-[11px] text-primary">{item.codigo}</span>
-                    <span className="block truncate text-sm font-semibold">{item.descripcion || item.nombre}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block text-sm font-semibold leading-snug">{item.descripcion || item.nombre}</span>
+                    <span className="block text-xs leading-snug text-muted-foreground">
                       {[item.sector, item.planta].filter(Boolean).join(" · ") || "Sin ubicación"}
                       {item.asignado_a ? ` · ${item.asignado_a}` : ""}
                     </span>
@@ -1556,24 +1536,24 @@ function InventarioPage() {
                         </TableCell>
                       )}
                       <TableCell className="num whitespace-nowrap text-xs font-semibold text-primary">{item.codigo}</TableCell>
-                      <TableCell className="max-w-[260px]">
-                        <div className="flex items-center gap-2.5">
-                          <Icono className="size-4 shrink-0 text-muted-foreground" />
+                      <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">
+                        <div className="flex items-start gap-2.5">
+                          <Icono className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                           <div className="min-w-0">
-                            <p className="truncate text-[13px] font-medium">{item.descripcion || item.nombre}</p>
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="text-[13px] font-medium leading-snug">{item.descripcion || item.nombre}</p>
+                            <p className="text-xs leading-snug text-muted-foreground">
                               {[item.rubro ?? item.categoria, item.marca, item.modelo ?? item.tipo].filter(Boolean).join(" · ")}
                             </p>
                           </div>
                         </div>
                       </TableCell>
                       {ver("ubicacion") && (
-                      <TableCell className="max-w-[180px] text-xs">
-                        <p className="truncate">{item.sector || "—"}</p>
-                        <p className="truncate text-muted-foreground">{[item.ubicacion_detalle, item.planta].filter(Boolean).join(" · ")}</p>
+                      <TableCell className="min-w-[140px] max-w-[200px] whitespace-normal text-xs">
+                        <p className="leading-snug">{item.sector || "—"}</p>
+                        <p className="leading-snug text-muted-foreground">{[item.ubicacion_detalle, item.planta].filter(Boolean).join(" · ")}</p>
                       </TableCell>
                       )}
-                      {ver("asignado") && <TableCell className="max-w-[160px] truncate text-xs">{item.asignado_a || <span className="text-muted-foreground">—</span>}</TableCell>}
+                      {ver("asignado") && <TableCell className="max-w-[180px] whitespace-normal text-xs leading-snug">{item.asignado_a || <span className="text-muted-foreground">—</span>}</TableCell>}
                       {ver("estado") && (
                       <TableCell>
                         <Badge variant={badgeVariant(est.tono)}>{est.label}</Badge>
@@ -1604,9 +1584,6 @@ function InventarioPage() {
                       )}
                       <TableCell className="sticky right-0 bg-card text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-0.5">
-                          <Button size="icon" variant="ghost" className="size-8" title="Planilla técnica" aria-label="Planilla técnica" onClick={() => abrirFicha(item.id)}>
-                            <QrCode className="size-4" />
-                          </Button>
                           {canEdit && (
                             <ControlDialog
                               item={item}
@@ -1632,18 +1609,26 @@ function InventarioPage() {
                               }
                             />
                           )}
-                          {canDelete && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="size-8"
-                              title="Eliminar"
-                              aria-label="Eliminar"
-                              onClick={() => setPendingDeleteIds([item.id])}
-                            >
-                              <Trash2 className="size-4 text-destructive" />
-                            </Button>
-                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="icon" variant="ghost" className="size-8" title="Más acciones" aria-label="Más acciones">
+                                <MoreHorizontal className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => abrirFicha(item.id)}>
+                                <QrCode /> Planilla técnica
+                              </DropdownMenuItem>
+                              {canDelete && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem className="text-destructive" onClick={() => setPendingDeleteIds([item.id])}>
+                                    <Trash2 /> Eliminar
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>

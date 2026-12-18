@@ -24,7 +24,7 @@ export function StatTile({
       <div className="flex items-center justify-between gap-2">
         <p className="kpi-label flex min-w-0 items-center gap-2">
           {tone !== "neutral" && <span className="led" data-tone={tone} data-pulse={tone === "crit"} />}
-          <span className="truncate">{label}</span>
+          <span>{label}</span>
         </p>
         {icon ? <span className="text-muted-foreground [&_svg]:size-4">{icon}</span> : null}
       </div>
@@ -37,7 +37,7 @@ export function StatTile({
       >
         {value}
       </p>
-      {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs leading-snug text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

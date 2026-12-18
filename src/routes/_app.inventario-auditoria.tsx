@@ -110,7 +110,7 @@ function ListaAuditorias() {
       <PageHeader
         eyebrow="Activos IT"
         title="Auditoría física"
-        description="Recorré un sector escaneando las etiquetas: el sistema te dice qué falta, qué sobra y qué está en otro lugar."
+        description="Recorré un sector escaneando etiquetas: te dice qué falta y qué sobra."
         action={
           <div className="flex gap-2">
             <Button variant="outline" asChild>

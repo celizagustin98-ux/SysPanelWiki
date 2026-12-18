@@ -246,9 +246,8 @@ function CredencialesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Accesos cifrados"
         title="Credenciales"
-        description="Secretos cifrados en reposo. Ver o copiar queda registrado en auditoría."
+        description="Claves cifradas. Ver o copiar una queda registrado."
         action={
           puedeCrear ? (
             <CredDialog userId={user?.id} categorias={categorias.map(([c]) => c)} onDone={refrescar} />

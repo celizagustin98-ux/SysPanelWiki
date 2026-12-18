@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient, queryOptions, keepPreviousData } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BarChart3, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Inbox, PenLine, Search, Timer } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BarChart3, ChevronLeft, ChevronRight, ClipboardList, Inbox, Search, Timer } from "lucide-react";
 import { Solicitudes, useSolicitudesNuevas } from "@/components/tickets/Solicitudes";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -384,7 +384,7 @@ function TicketsPage() {
     <div className="page-content">
       <PageHeader
         title="Bandeja de tickets"
-        description="Qué está sin asignar, qué está en curso y qué necesita respuesta."
+        description="Lo que está sin asignar, en curso o esperando respuesta."
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <div className="relative w-full sm:w-64">
@@ -412,38 +412,6 @@ function TicketsPage() {
           </div>
         }
       />
-
-      {vista !== "metricas" && vista !== "solicitudes" && (
-      <div className="mb-3 grid gap-2.5 sm:grid-cols-3 stagger">
-        <KpiCard
-          icon={<ClipboardList className="size-4" />}
-          tone="ok"
-          value={counts.todos}
-          title="Todos"
-          activo={alcance === "todos"}
-          onClick={() => setAlcance("todos")}
-          hint={vista === "activos" ? "Todos los tickets activos del área" : "Todos los cerrados del mes"}
-        />
-        <KpiCard
-          icon={<CheckCircle2 className="size-4" />}
-          tone="info"
-          value={counts.asignados}
-          title="Mis tickets"
-          activo={alcance === "asignados"}
-          onClick={() => setAlcance("asignados")}
-          hint={vista === "activos" ? "Los que tenés que resolver vos" : "Los que resolviste vos este mes"}
-        />
-        <KpiCard
-          icon={<PenLine className="size-4" />}
-          tone="warn"
-          value={counts.creados}
-          title="Cargados por mí"
-          activo={alcance === "creados"}
-          onClick={() => setAlcance("creados")}
-          hint={vista === "activos" ? "Los que cargaste vos y siguen activos" : "Los que cargaste vos, cerrados este mes"}
-        />
-      </div>
-      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
       <div className="inline-flex rounded-lg border border-border bg-card p-1 shadow-xs">
@@ -549,7 +517,7 @@ function TicketsPage() {
       {vista === "activos" && (
         <>
           <div className="panel mb-3 p-3">
-            <div className="mb-2 flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted">
+            <div className="mb-3 flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted">
               {porEstado.map((e) =>
                 e.n ? (
                   <span
@@ -561,31 +529,22 @@ function TicketsPage() {
                 ) : null,
               )}
             </div>
-            <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
-              {porEstado.map((e) => (
-                <span key={e.key} className="inline-flex items-center gap-1.5">
-                  <span className={cn("size-2.5 rounded-sm", colorEstado(e.key).punto)} />
-                  {estadoLabel(e.key)}
-                  <span className="num font-semibold text-foreground">{e.n}</span>
-                </span>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="flex flex-wrap gap-1.5">
               {[{ key: "todos", title: "Todos", dot: "bg-foreground/40", items: list }, ...groups.filter((g) => (g.key !== "otros" && g.key !== "sla") || g.items.length)].map((g) => (
                 <button
                   key={g.key}
                   type="button"
                   onClick={() => setGrupoSel(g.key)}
+                  aria-pressed={grupoSel === g.key}
                   className={cn(
-                    "rounded-lg border px-3 py-2 text-left transition-colors",
-                    grupoSel === g.key ? "border-primary bg-primary/8 ring-1 ring-primary/30" : "border-border/60 bg-muted/25 hover:border-primary/40",
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] transition-colors",
+                    grupoSel === g.key ? "border-primary bg-primary/10 font-medium text-primary" : "border-border/70 text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                    g.key === "sla" && g.items.length > 0 && grupoSel !== g.key && "border-crit/40 text-crit",
                   )}
                 >
-                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                    <span className={cn("size-1.5 shrink-0 rounded-full", g.dot)} />
-                    {g.title}
-                  </p>
-                  <p className="num mt-0.5 text-lg font-semibold">{g.items.length}</p>
+                  <span className={cn("size-2 shrink-0 rounded-full", g.dot)} />
+                  {g.title}
+                  <span className="num font-semibold">{g.items.length}</span>
                 </button>
               ))}
             </div>
@@ -822,12 +781,12 @@ function TicketTable({
           key={t.id}
           onClick={(e) => clicDeFila(e, () => onOpen(t.id))}
           className={cn(
-            "fila-clic relative grid grid-cols-1 gap-2 px-4 py-3 lg:grid-cols-[minmax(0,1.7fr)_88px_120px_140px_100px_110px] lg:items-center",
+            "fila-clic relative grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,1.7fr)_88px_120px_140px_100px_110px] lg:items-center",
             i > 0 && "border-t border-border/40",
           )}
         >
           <span aria-hidden className={cn("absolute inset-y-2 left-0 w-1 rounded-r-full", colorEstado(t.estado).barra)} />
-          <div className="flex min-w-0 items-start gap-2.5">
+          <div className="col-span-2 flex min-w-0 items-start gap-2.5 lg:col-span-1">
           {canWrite && (
             <input
               type="checkbox"
@@ -838,7 +797,7 @@ function TicketTable({
             />
           )}
           <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(t.id)}>
-            <p className="truncate text-[14px] font-semibold tracking-tight">{t.titulo}</p>
+            <p className="text-[14px] font-semibold leading-snug tracking-tight">{t.titulo}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <span className="font-mono">{ticketLabel(t)}</span>
               {t.solicitante_nombre && (
@@ -925,7 +884,7 @@ function TicketTable({
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold">
                   {initials(nombre(t.asignado_a))}
                 </span>
-                <span className="truncate text-xs">{nombre(t.asignado_a)}</span>
+                <span className="text-xs leading-snug">{nombre(t.asignado_a)}</span>
               </>
             ) : (
               <span className="text-xs text-muted-foreground">Sin asignar</span>
@@ -937,7 +896,7 @@ function TicketTable({
             {t.vence_el && <p className="text-[11px] text-crit">{formatDay(t.vence_el)}</p>}
           </div>
 
-          <div className="flex justify-end gap-1.5">
+          <div className="col-span-2 flex justify-end gap-1.5 lg:col-span-1">
             {canWrite && !t.asignado_a && (
               <Button size="sm" variant="outline" className="h-8 rounded-full text-xs" onClick={() => void onAuto(t)}>
                 Autoasignar
@@ -1095,42 +1054,6 @@ function MetricasTecnicos({ nombre }: { nombre: (id: string | null) => string })
         "Tiempo típico" es la mediana: la mitad de los tickets se resolvió en menos tiempo. Se cuenta desde que se creó el ticket hasta que se marcó resuelto.
       </p>
     </section>
-  );
-}
-
-function KpiCard({
-  icon,
-  tone,
-  value,
-  title,
-  hint,
-  activo,
-  onClick,
-}: {
-  icon: ReactNode;
-  tone: "ok" | "warn" | "info";
-  value: number;
-  title: string;
-  hint: string;
-  activo?: boolean;
-  onClick?: () => void;
-}) {
-  const toneClass = { ok: "bg-ok/12 text-ok", warn: "bg-warn/14 text-warn", info: "bg-info/12 text-info" }[tone];
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={activo}
-      title={activo ? "Filtro aplicado" : "Filtrar la lista"}
-      className={cn("kpi-cell text-left transition hover:ring-1 hover:ring-primary/30", activo && "ring-2 ring-primary")}
-    >
-      <div className="flex items-center justify-between">
-        <p className="kpi-label">{title}</p>
-        <div className={cn("grid size-8 place-items-center rounded-lg", toneClass)}>{icon}</div>
-      </div>
-      <p className="kpi-value">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-    </button>
   );
 }
 

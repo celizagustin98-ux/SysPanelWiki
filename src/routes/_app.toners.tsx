@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  Boxes,
   Copy,
   Download,
   Edit3,
@@ -23,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
+import { FranjaNumeros } from "@/components/FranjaNumeros";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -82,7 +81,6 @@ import { useAuth } from "@/lib/auth";
 import { abrirPdfPedido } from "@/lib/toner-pedido-pdf";
 import { cn } from "@/lib/utils";
 import { imprimirEtiquetasToner } from "@/lib/etiquetas-toner";
-import { StatTile } from "@/components/StatTile";
 
 export const Route = createFileRoute("/_app/toners")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -287,23 +285,17 @@ function TonersPage() {
     <div>
       <PageHeader
         title="Tóners"
-        description="Depósito en tiempo real: stock, movimientos y pedidos al proveedor."
+        description="Stock del depósito, cambios y pedidos al proveedor."
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3 stagger">
-        <Kpi label="Modelos" value={modelos.length} icon={<Boxes className="size-4" />} />
-        <Kpi
-          label="Unidades en depósito"
-          value={totalUnidades}
-          icon={<PackageCheck className="size-4" />}
-        />
-        <Kpi
-          label="Stock crítico"
-          value={criticos.length}
-          icon={<AlertTriangle className="size-4" />}
-          danger
-        />
-      </div>
+      <FranjaNumeros
+        className="mb-4"
+        celdas={[
+          { label: "Modelos", valor: modelos.length, detalle: "en el catálogo" },
+          { label: "Unidades en depósito", valor: totalUnidades, detalle: "listas para usar" },
+          { label: "Stock crítico", valor: criticos.length, detalle: criticos.length ? "modelos en el mínimo o debajo" : "todo por encima del mínimo", tono: criticos.length ? "crit" : "ok", onClick: criticos.length ? () => setTab("pedidos") : undefined },
+        ]}
+      />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex h-auto flex-wrap gap-1">
@@ -326,32 +318,7 @@ function TonersPage() {
         </TabsContent>
 
         <TabsContent value="deposito" className="mt-4 space-y-3">
-          {criticos.length > 0 && (
-            <Card className="panel border-destructive/40">
-              <CardContent className="flex flex-wrap items-center gap-2 p-3">
-                <AlertTriangle className="size-4 text-destructive" />
-                <span className="text-sm font-medium text-destructive">
-                  Críticos (hasta recibir pedido):
-                </span>
-                {criticos.map((m) => (
-                  <Badge key={m.id} variant="destructive">
-                    {m.nombre} · {m.stock}/{m.stock_minimo}
-                  </Badge>
-                ))}
-                {canWrite && (
-                  <Button
-                    size="sm"
-                    className="ml-auto"
-                    variant="secondary"
-                    onClick={() => setTab("pedidos")}
-                  >
-                    <ShoppingCart className="size-4" /> Ir a Pedidos
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          )}
-          <AvisoPedidoSugerido canWrite={!!canWrite} onSugerido={armarSugerido} />
+          <AvisoPedidoSugerido canWrite={!!canWrite} onSugerido={armarSugerido} criticos={criticos.map((m) => ({ id: m.id, nombre: m.nombre, stock: Number(m.stock), stock_minimo: Number(m.stock_minimo) }))} onIrAPedidos={() => setTab("pedidos")} />
           <Card className="panel overflow-hidden">
             <CardHeader className="border-b border-border/70 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -645,27 +612,6 @@ function TonersPage() {
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  icon,
-  danger,
-}: {
-  label: string;
-  value: number;
-  icon: ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <StatTile
-      label={label}
-      value={value}
-      icon={icon}
-      tone={danger ? (value > 0 ? "crit" : "ok") : "neutral"}
-    />
   );
 }
 

@@ -87,33 +87,52 @@ export function usePedidoSugerido(dias: number, onSugerido?: (preset: PresetPedi
 }
 
 /** Aviso en el depósito: modelos que se acaban y el pedido sugerido a un clic. */
+/** Un solo aviso para el depósito: los modelos en stock crítico y el pedido sugerido para reponerlos. */
 export function AvisoPedidoSugerido({
   canWrite,
   onSugerido,
+  criticos = [],
+  onIrAPedidos,
 }: {
   canWrite: boolean;
   onSugerido: (preset: PresetPedido) => void;
+  criticos?: { id: string; nombre: string; stock: number; stock_minimo: number }[];
+  onIrAPedidos?: () => void;
 }) {
   const { aPedir, armarPedido } = usePedidoSugerido(90, onSugerido);
-  if (!aPedir.length) return null;
+  if (!aPedir.length && !criticos.length) return null;
   const unidades = aPedir.reduce((s, f) => s + f.sugerido, 0);
   return (
-    <div className="panel flex flex-wrap items-center gap-3 border-warn/40 bg-warn/6 px-4 py-3">
-      <ShoppingCart className="size-5 shrink-0 text-warn" />
-      <div className="min-w-0 flex-1 text-sm">
+    <div className={cn("panel flex flex-wrap items-start gap-3 px-4 py-3", criticos.length ? "border-crit/40 bg-crit/5" : "border-warn/40 bg-warn/6")}>
+      <ShoppingCart className={cn("mt-0.5 size-5 shrink-0", criticos.length ? "text-crit" : "text-warn")} />
+      <div className="min-w-0 flex-1 space-y-1.5 text-sm">
         <p className="font-semibold">
-          Hay {aPedir.length} {aPedir.length === 1 ? "modelo" : "modelos"} para pedir ({unidades}{" "}
-          u.)
+          {criticos.length > 0 && `${criticos.length} ${criticos.length === 1 ? "modelo" : "modelos"} en stock crítico`}
+          {criticos.length > 0 && aPedir.length > 0 && " · "}
+          {aPedir.length > 0 && `pedido sugerido: ${unidades} u.`}
         </p>
-        <p className="truncate text-xs text-muted-foreground">
-          {aPedir.map((f) => `${f.nombre} ×${f.sugerido}`).join(" · ")}
-        </p>
+        {criticos.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {criticos.map((m) => (
+              <span key={m.id} className="rounded-md bg-crit/12 px-2 py-0.5 text-xs font-medium text-crit">
+                {m.nombre} · {m.stock}/{m.stock_minimo}
+              </span>
+            ))}
+          </div>
+        )}
+        {aPedir.length > 0 && (
+          <p className="text-xs text-muted-foreground">Sugerido para 90 días: {aPedir.map((f) => `${f.nombre} ×${f.sugerido}`).join(" · ")}</p>
+        )}
       </div>
-      {canWrite && (
+      {canWrite && (aPedir.length > 0 ? (
         <Button size="sm" onClick={armarPedido}>
           <ShoppingCart /> Generar pedido
         </Button>
-      )}
+      ) : onIrAPedidos ? (
+        <Button size="sm" variant="secondary" onClick={onIrAPedidos}>
+          <ShoppingCart /> Ir a Pedidos
+        </Button>
+      ) : null)}
     </div>
   );
 }
