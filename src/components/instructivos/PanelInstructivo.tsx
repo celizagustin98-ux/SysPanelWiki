@@ -229,7 +229,7 @@ export function PanelInstructivo({
         </p>
         {d.versiones.length <= 1 ? (
           <p className="text-xs text-muted-foreground">
-            Al reemplazar el PDF, la versión anterior queda guardada acá con lo que cambió.
+            Única versión{canWrite ? ": al reemplazar el PDF, la anterior queda guardada acá." : "."}
           </p>
         ) : (
           <ul className="max-h-60 space-y-1 overflow-y-auto pr-1">

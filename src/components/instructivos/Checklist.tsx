@@ -96,6 +96,9 @@ export function ChecklistInstructivo({ docId, titulo, pasos, canWrite, onChanged
     void qc.invalidateQueries({ queryKey: ["instructivo_ejecuciones", docId] });
   };
 
+  // Sin pasos ni historial y sin permiso para cargarlos: no hay nada que mostrar.
+  if (!pasos.length && !historial.length && !canWrite) return null;
+
   return (
     <section className="space-y-2 border-t border-border/70 pt-4">
       <div className="flex items-center justify-between gap-2">

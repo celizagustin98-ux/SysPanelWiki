@@ -3,6 +3,10 @@ import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
+  BookOpenCheck,
+  CalendarClock,
+  Clock3,
+  Flame,
   ChevronRight,
   Download,
   Eye,
@@ -19,6 +23,7 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -169,6 +174,7 @@ function InstructivosPage() {
   const { doc: docParam, folder: folderParam } = Route.useSearch();
   const currentFolderId = folderParam ?? null;
   const [q, setQ] = useState("");
+  const [etiqueta, setEtiqueta] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "list">(() => {
     try {
       return (localStorage.getItem(VIEW_KEY) as "grid" | "list") || "grid";
@@ -207,7 +213,7 @@ function InstructivosPage() {
     staleTime: 60_000,
     queryFn: async () => {
       const { data } = (await api.rpc("buscar_instructivos", { _q: term })) as { data: unknown };
-      return ((data ?? []) as { id: string }[]).map((d) => d.id);
+      return (data ?? []) as { id: string; fragmento?: string | null }[];
     },
   });
 
@@ -248,19 +254,36 @@ function InstructivosPage() {
 
   const selectedDoc = docs.find((d) => d.id === docParam) ?? null;
 
+  // Fragmento del PDF donde apareció la palabra (solo si no está en el título ni en la descripción).
+  const fragmentos = useMemo(() => new Map(contentMatches.map((m) => [m.id, m.fragmento ?? null])), [contentMatches]);
+
   const searchResults = useMemo(() => {
-    if (!term) return null;
+    if (!term && !etiqueta) return null;
     const lower = term.toLowerCase();
-    const enContenido = new Set(contentMatches);
     return docs.filter(
       (d) =>
-        d.title.toLowerCase().includes(lower) ||
-        (d.descripcion ?? "").toLowerCase().includes(lower) ||
-        (d.tags ?? []).join(" ").toLowerCase().includes(lower) ||
-        (pdfByDoc.get(d.id)?.file_name ?? "").toLowerCase().includes(lower) ||
-        enContenido.has(d.id),
+        (!etiqueta || (d.tags ?? []).includes(etiqueta)) &&
+        (!term ||
+          d.title.toLowerCase().includes(lower) ||
+          (d.descripcion ?? "").toLowerCase().includes(lower) ||
+          (d.tags ?? []).join(" ").toLowerCase().includes(lower) ||
+          (pdfByDoc.get(d.id)?.file_name ?? "").toLowerCase().includes(lower) ||
+          fragmentos.has(d.id)),
     );
-  }, [term, docs, contentMatches, pdfByDoc]);
+  }, [term, etiqueta, docs, fragmentos, pdfByDoc]);
+
+  // Etiquetas para filtrar: solo las que distinguen (si todas las tienen, no sirven de filtro).
+  const etiquetas = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const d of docs) for (const t of d.tags ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+    return [...n.entries()].filter(([, c]) => c < docs.length).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  }, [docs]);
+  const fragmentoDe = (d: Doc) => {
+    const fr = fragmentos.get(d.id);
+    if (!fr || !term) return null;
+    const lower = term.toLowerCase();
+    return d.title.toLowerCase().includes(lower) || (d.descripcion ?? "").toLowerCase().includes(lower) ? null : fr;
+  };
 
   const subfolders = childrenOf(currentFolderId);
   // Los instructivos se cargan dentro de una carpeta: el botón aparece al entrar en ella.
@@ -334,7 +357,13 @@ function InstructivosPage() {
   }
 
   const loading = loadingFolders || loadingDocs;
-  const titulo = searchResults ? `Resultados para “${term}”` : (breadcrumb.at(-1)?.name ?? "Todos los instructivos");
+  const titulo = term ? `Resultados para “${term}”${etiqueta ? ` en #${etiqueta}` : ""}` : etiqueta ? `Instructivos con #${etiqueta}` : null;
+  const enCarpeta = currentFolderId ? (countDeep.get(currentFolderId) ?? files.length) : docs.length;
+  const resumen = searchResults
+    ? plural(files.length, "instructivo encontrado", "instructivos encontrados")
+    : [subfolders.length ? plural(subfolders.length, currentFolderId ? "subcarpeta" : "carpeta", currentFolderId ? "subcarpetas" : "carpetas") : null, plural(enCarpeta, "instructivo", "instructivos")]
+        .filter(Boolean)
+        .join(" · ");
 
   return (
     <div
@@ -351,7 +380,7 @@ function InstructivosPage() {
     >
       <PageHeader
         title="Instructivos"
-        description="Procedimientos del área organizados en carpetas. Entrá a una carpeta para cargar instructivos."
+        description="El manual del área: procedimientos, guías y checklists. Buscá por título, etiqueta o texto dentro del PDF."
         action={
           canWrite ? (
             <div className="flex gap-2">
@@ -384,6 +413,7 @@ function InstructivosPage() {
             count={docs.length}
             onClick={() => {
               setQ("");
+              setEtiqueta(null);
               goFolder(null);
             }}
           />
@@ -396,13 +426,14 @@ function InstructivosPage() {
             openChain={new Set(breadcrumb.map((b) => b.id))}
             onOpen={(id) => {
               setQ("");
+              setEtiqueta(null);
               goFolder(id);
             }}
           />
         </aside>
 
         <section className="min-w-0 space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="sticky top-[96px] z-20 -mx-1 flex flex-col gap-2 bg-background/90 px-1 py-1.5 backdrop-blur md:top-14 sm:flex-row sm:items-center">
             <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-[13px]" aria-label="Ruta">
               <button
                 type="button"
@@ -412,6 +443,7 @@ function InstructivosPage() {
                 )}
                 onClick={() => {
                   setQ("");
+                  setEtiqueta(null);
                   goFolder(null);
                 }}
               >
@@ -423,7 +455,7 @@ function InstructivosPage() {
                   <button
                     type="button"
                     onClick={() => goFolder(b.id)}
-                    className={cn("rounded-md px-2 py-1 hover:bg-muted", i === breadcrumb.length - 1 && "font-semibold")}
+                    className={cn("rounded-md px-2 py-1 hover:bg-muted", i === breadcrumb.length - 1 && "text-[15px] font-semibold tracking-tight")}
                   >
                     {b.name}
                   </button>
@@ -463,12 +495,8 @@ function InstructivosPage() {
 
           <div className="flex items-end justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold tracking-tight">{titulo}</h2>
-              <p className="text-xs text-muted-foreground">
-                {searchResults
-                  ? `${files.length} documento(s) encontrados`
-                  : `${subfolders.length} carpeta(s) · ${files.length} documento(s)`}
-              </p>
+              {titulo && <h2 className="text-base font-semibold tracking-tight">{titulo}</h2>}
+              <p className="text-xs text-muted-foreground">{resumen}</p>
             </div>
             {currentFolderId && !searchResults && canWrite && (
               <div className="flex shrink-0 items-center gap-1.5">
@@ -495,6 +523,30 @@ function InstructivosPage() {
             )}
           </div>
 
+          {etiquetas.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Tag className="size-3.5 text-muted-foreground" />
+              {etiquetas.map(([t, c]) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setEtiqueta(etiqueta === t ? null : t)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                    etiqueta === t ? "border-primary bg-primary/12 font-medium text-primary" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                  )}
+                >
+                  #{t} <span className="num opacity-60">{c}</span>
+                </button>
+              ))}
+              {etiqueta && (
+                <button type="button" onClick={() => setEtiqueta(null)} className="text-xs text-primary hover:underline">
+                  Quitar filtro
+                </button>
+              )}
+            </div>
+          )}
+
           {!loading && !searchResults && !currentFolderId && (
             <AvisosInicio docs={docs} onOpen={openDoc} canWrite={canWrite} onIndexado={refreshAll} />
           )}
@@ -512,7 +564,7 @@ function InstructivosPage() {
                   className={
                     view === "list"
                       ? "panel divide-y divide-border/60 overflow-hidden"
-                      : "grid gap-3 sm:grid-cols-2 xl:grid-cols-4 stagger"
+                      : "grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))] stagger"
                   }
                 >
                   {subfolders.map((c) => (
@@ -539,14 +591,16 @@ function InstructivosPage() {
                   onPick={() => fileInput.current?.click()}
                   onNuevaCarpeta={() => setFolderDialog({ mode: "create" })}
                 />
-              ) : view === "grid" ? (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 stagger">
+              ) : files.length === 0 ? null : view === "grid" ? (
+                <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))] stagger">
                   {files.map((d) => (
                     <FileCard
                       key={d.id}
                       doc={d}
                       pdf={pdfByDoc.get(d.id) ?? null}
-                      folderName={searchResults ? folderById.get(d.folder_id ?? "")?.name : undefined}
+                      folderName={searchResults ? (folderById.get(d.folder_id ?? "")?.name ?? "Inicio") : undefined}
+                      termino={term}
+                      fragmento={fragmentoDe(d)}
                       onOpen={() => openDoc(d)}
                     />
                   ))}
@@ -557,11 +611,14 @@ function InstructivosPage() {
                   pdfByDoc={pdfByDoc}
                   folderById={folderById}
                   showFolder={!!searchResults}
+                  termino={term}
                   onOpen={openDoc}
                 />
               )}
             </>
           )}
+
+          {!loading && !searchResults && !currentFolderId && <DestacadosInicio docs={docs} folderById={folderById} onOpen={openDoc} />}
         </section>
       </div>
 
@@ -776,9 +833,9 @@ function FolderCard({
         <Folder className={lista ? "size-4" : "size-5"} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-semibold">{folder.name}</p>
+        <p className="break-words text-[13.5px] font-semibold leading-snug">{folder.name}</p>
         <p className="text-xs text-muted-foreground">
-          {count} doc{count === 1 ? "" : "s"}
+          {plural(count, "instructivo", "instructivos")}
           {subCount > 0 ? ` · ${subCount} subcarpeta${subCount === 1 ? "" : "s"}` : ""}
         </p>
       </div>
@@ -804,9 +861,9 @@ function FolderCard({
   );
 }
 
-/** Inicio: los instructivos que toca revisar y el indexado del texto de los PDF. */
+/** Inicio: lo que esta persona tiene que leer y, para quien edita, lo que toca revisar y el indexado de los PDF. */
 function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onOpen: (d: Doc) => void; canWrite: boolean; onIndexado: () => Promise<void> }) {
-  const aRevisar = useMemo(() => docs.filter(porRevisar), [docs]);
+  const aRevisar = useMemo(() => (canWrite ? docs.filter(porRevisar) : []), [docs, canWrite]);
   const { data: pendientes = [], refetch } = useQuery({
     queryKey: ["instructivos_sin_texto"],
     enabled: canWrite,
@@ -848,57 +905,114 @@ function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onO
   if (!aRevisar.length && !(canWrite && pendientes.length) && !paraLeer.length) return null;
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      <>
-        {paraLeer.length > 0 && (
-          <div className="panel border-warn/40 p-3.5">
-            <p className="eyebrow mb-2 text-warn">Para leer ({paraLeer.length})</p>
-            <ul className="space-y-1">
-              {paraLeer.slice(0, 6).map((p) => {
-                const d = docs.find((x) => x.id === p.id);
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      disabled={!d}
-                      onClick={() => d && onOpen(d)}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] hover:bg-muted"
-                    >
-                      <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                      {p.leida != null && <span className="shrink-0 text-[10.5px] text-warn">versión nueva</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+      {paraLeer.length > 0 && (
+        <ListaInicio
+          titulo={`Lectura pendiente para vos (${paraLeer.length})`}
+          icono={<BookOpenCheck className="size-3.5" />}
+          tono="warn"
+          items={paraLeer.slice(0, 6).map((p) => ({
+            id: p.id,
+            titulo: p.title,
+            extra: p.leida != null ? "versión nueva" : "obligatorio",
+            doc: docs.find((x) => x.id === p.id),
+          }))}
+          onOpen={onOpen}
+        />
+      )}
+      {aRevisar.length > 0 && (
+        <ListaInicio
+          titulo={`Revisión vencida (${aRevisar.length})`}
+          icono={<CalendarClock className="size-3.5" />}
+          tono="crit"
+          items={aRevisar.slice(0, 6).map((d) => ({ id: d.id, titulo: d.title, extra: `desde ${formatDate(d.review_by)}`, doc: d }))}
+          onOpen={onOpen}
+        />
+      )}
+      {canWrite && pendientes.length > 0 && (
+        <div className="panel p-3.5 text-[13px]">
+          <p className="font-medium">Búsqueda dentro de los PDF</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {pendientes.length} PDF todavía no se pueden buscar por su contenido. Se procesan en esta computadora; puede tardar un poco.
+          </p>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => void indexarTodos()} disabled={!!progreso}>
+            {progreso ? <Loader2 className="animate-spin" /> : <Search />}
+            {progreso ? `Procesando ${progreso.hechos}/${progreso.total}…` : "Indexar PDFs"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Inicio: los más consultados y los últimos actualizados, para usar la wiki como manual. */
+function DestacadosInicio({ docs, folderById, onOpen }: { docs: Doc[]; folderById: Map<string, Carpeta>; onOpen: (d: Doc) => void }) {
+  const masVistos = useMemo(() => [...docs].filter((d) => (d.views ?? 0) > 0).sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 6), [docs]);
+  const recientes = useMemo(() => [...docs].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()).slice(0, 6), [docs]);
+  if (!docs.length) return null;
+  const carpeta = (d: Doc) => folderById.get(d.folder_id ?? "")?.name ?? "Inicio";
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      {masVistos.length > 0 && (
+        <ListaInicio
+          titulo="Más consultados"
+          icono={<Flame className="size-3.5" />}
+          items={masVistos.map((d) => ({ id: d.id, titulo: d.title, detalle: carpeta(d), extra: vistas(d.views), doc: d }))}
+          onOpen={onOpen}
+        />
+      )}
+      <ListaInicio
+        titulo="Actualizados hace poco"
+        icono={<Clock3 className="size-3.5" />}
+        items={recientes.map((d) => ({ id: d.id, titulo: d.title, detalle: carpeta(d), extra: formatDate(d.updated_at), doc: d }))}
+        onOpen={onOpen}
+      />
+    </div>
+  );
+}
+
+function ListaInicio({
+  titulo,
+  icono,
+  tono,
+  items,
+  onOpen,
+}: {
+  titulo: string;
+  icono: ReactNode;
+  tono?: "warn" | "crit";
+  items: { id: string; titulo: string; detalle?: string; extra?: string; doc?: Doc }[];
+  onOpen: (d: Doc) => void;
+}) {
+  return (
+    <div className={cn("panel overflow-hidden", tono === "warn" && "border-warn/40", tono === "crit" && "border-crit/30")}>
+      <p
+        className={cn(
+          "eyebrow flex items-center gap-1.5 border-b border-border/60 px-3.5 py-2.5",
+          tono === "warn" && "text-[color-mix(in_oklab,var(--warn),var(--foreground)_25%)]",
+          tono === "crit" && "text-crit",
         )}
-        {aRevisar.length > 0 && (
-          <div className="panel border-crit/30 p-3.5">
-            <p className="eyebrow mb-2 text-crit">Para revisar ({aRevisar.length})</p>
-            <ul className="space-y-1">
-              {aRevisar.slice(0, 5).map((d) => (
-                <li key={d.id}>
-                  <button type="button" onClick={() => onOpen(d)} className="w-full truncate rounded-md px-2 py-1 text-left text-[13px] hover:bg-muted">
-                    {d.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {canWrite && pendientes.length > 0 && (
-          <div className="panel p-3.5 text-[13px]">
-            <p className="font-medium">Búsqueda dentro de los PDF</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {pendientes.length} PDF todavía no se pueden buscar por su contenido. Se procesan en esta computadora; puede tardar un poco.
-            </p>
-            <Button size="sm" variant="outline" className="mt-2" onClick={() => void indexarTodos()} disabled={!!progreso}>
-              {progreso ? <Loader2 className="animate-spin" /> : <Search />}
-              {progreso ? `Procesando ${progreso.hechos}/${progreso.total}…` : "Indexar PDFs"}
-            </Button>
-          </div>
-        )}
-      </>
+      >
+        {icono} {titulo}
+      </p>
+      <ul className="divide-y divide-border/50">
+        {items.map((it) => (
+          <li key={it.id}>
+            <button
+              type="button"
+              disabled={!it.doc}
+              onClick={() => it.doc && onOpen(it.doc)}
+              className="flex w-full items-start gap-3 px-3.5 py-2 text-left transition-colors hover:bg-primary/5"
+            >
+              <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] leading-snug">{it.titulo}</span>
+                {it.detalle && <span className="block text-[11px] text-muted-foreground">{it.detalle}</span>}
+              </span>
+              {it.extra && <span className="shrink-0 pt-0.5 text-[11px] text-muted-foreground">{it.extra}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -906,6 +1020,39 @@ function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onO
 /** La fecha de revisión ya llegó. */
 function porRevisar(doc: Doc) {
   return !!doc.review_by && doc.review_by.slice(0, 10) <= new Date().toLocaleDateString("sv-SE");
+}
+
+function vistas(n?: number | null) {
+  const v = n ?? 0;
+  return `${v} ${v === 1 ? "vista" : "vistas"}`;
+}
+
+function plural(n: number, uno: string, varios: string) {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+/** Marca en el texto la palabra buscada. */
+function Resaltar({ texto, termino }: { texto: string; termino?: string }) {
+  const t = (termino ?? "").trim();
+  if (t.length < 2) return <>{texto}</>;
+  const sinAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const base = sinAcentos(texto);
+  const buscado = sinAcentos(t);
+  const partes: ReactNode[] = [];
+  let desde = 0;
+  let i = base.indexOf(buscado);
+  while (i >= 0 && partes.length < 20) {
+    if (i > desde) partes.push(texto.slice(desde, i));
+    partes.push(
+      <mark key={i} className="rounded-sm bg-primary/20 px-0.5 text-foreground">
+        {texto.slice(i, i + buscado.length)}
+      </mark>,
+    );
+    desde = i + buscado.length;
+    i = base.indexOf(buscado, desde);
+  }
+  partes.push(texto.slice(desde));
+  return <>{partes}</>;
 }
 
 /** Guarda el texto del PDF para que la búsqueda encuentre palabras de adentro del documento. */
@@ -918,58 +1065,76 @@ async function indexarPdf(docId: string, adjuntoId: string | undefined, archivo:
   }
 }
 
+function EstadoDoc({ doc, pdf }: { doc: Doc; pdf: Adjunto | null | undefined }) {
+  return (
+    <>
+      {porRevisar(doc) && <span className="rounded bg-crit/12 px-1.5 py-0.5 text-[10.5px] font-medium text-crit">Revisar</span>}
+      {!pdf && (
+        <span className="rounded bg-warn/14 px-1.5 py-0.5 text-[10.5px] font-medium text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]">
+          Sin PDF
+        </span>
+      )}
+    </>
+  );
+}
+
 function FileCard({
   doc,
   pdf,
   folderName,
+  termino,
+  fragmento,
   onOpen,
 }: {
   doc: Doc;
   pdf: Adjunto | null;
   folderName?: string;
+  termino?: string;
+  fragmento?: string | null;
   onOpen: () => void;
 }) {
   return (
-    <button type="button" onClick={onOpen} className="panel panel-hover group flex flex-col overflow-hidden text-left">
-      <div className="relative flex h-24 items-center justify-center bg-grid bg-muted/40">
-        <div className="relative grid h-16 w-12 place-items-center rounded-md border border-border bg-card shadow-sm transition-transform group-hover:-translate-y-0.5">
-          <FileText className="size-5 text-crit" />
-          <span className="absolute -bottom-1.5 rounded bg-crit px-1 font-mono text-[8px] font-bold text-white">PDF</span>
-        </div>
-        {!pdf && (
-          <Badge variant="warn" className="absolute right-2 top-2">
-            Sin PDF
-          </Badge>
+    <button type="button" onClick={onOpen} className="panel panel-hover group flex items-start gap-3 p-3.5 text-left">
+      <div
+        className={cn(
+          "relative mt-0.5 grid h-11 w-9 shrink-0 place-items-center rounded-md border transition-transform group-hover:-translate-y-0.5",
+          pdf ? "border-border bg-card shadow-sm" : "border-dashed border-border bg-muted/40",
         )}
-        {porRevisar(doc) && (
-          <Badge variant="crit" className="absolute left-2 top-2">
-            Revisar
-          </Badge>
-        )}
+      >
+        <FileText className={cn("size-4", pdf ? "text-crit" : "text-muted-foreground/60")} />
+        {pdf && <span className="absolute -bottom-1.5 rounded bg-crit px-1 font-mono text-[7.5px] font-bold text-white">PDF</span>}
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
-        <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug">{doc.title}</p>
-        {doc.descripcion ? (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{doc.descripcion}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-[13.5px] font-semibold leading-snug">
+          <Resaltar texto={doc.title} termino={termino} />
+        </p>
+        {fragmento ? (
+          <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+            <span className="mr-1 text-[10.5px] font-medium uppercase tracking-wide text-primary">En el PDF:</span>…
+            <Resaltar texto={fragmento} termino={termino} />…
+          </p>
+        ) : doc.descripcion ? (
+          <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+            <Resaltar texto={doc.descripcion} termino={termino} />
+          </p>
         ) : null}
-        {doc.tags?.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {doc.tags.slice(0, 3).map((t) => (
-              <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
-                #{t}
-              </span>
-            ))}
-          </div>
-        )}
-        <p className="mt-auto flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1">
+          <EstadoDoc doc={doc} pdf={pdf} />
+          {(doc.tags ?? []).slice(0, 4).map((t) => (
+            <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+              #{t}
+            </span>
+          ))}
+        </div>
+        <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[11px] text-muted-foreground">
           {folderName && (
-            <span className="inline-flex items-center gap-1 truncate">
-              <Folder className="size-3" /> {folderName} ·
+            <span className="inline-flex items-center gap-1">
+              <Folder className="size-3" /> {folderName}
             </span>
           )}
           <span>{formatDate(doc.updated_at)}</span>
           <span className="ml-auto inline-flex items-center gap-1">
-            <Eye className="size-3" /> {doc.views ?? 0}
+            <Eye className="size-3" /> {vistas(doc.views)}
           </span>
         </p>
       </div>
@@ -982,12 +1147,14 @@ function FileTable({
   pdfByDoc,
   folderById,
   showFolder,
+  termino,
   onOpen,
 }: {
   docs: Doc[];
   pdfByDoc: Map<string, Adjunto>;
   folderById: Map<string, Carpeta>;
   showFolder: boolean;
+  termino?: string;
   onOpen: (d: Doc) => void;
 }) {
   return (
@@ -995,10 +1162,9 @@ function FileTable({
       <table className="w-full min-w-[640px] text-[13px]">
         <thead>
           <tr className="border-b border-border/70 bg-muted/40 text-left text-[0.66rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            <th className="px-3 py-2.5">Nombre</th>
+            <th className="px-3 py-2.5">Instructivo</th>
             {showFolder && <th className="px-3 py-2.5">Carpeta</th>}
-            <th className="px-3 py-2.5">Archivo</th>
-            <th className="px-3 py-2.5">Tamaño</th>
+            <th className="px-3 py-2.5">Etiquetas</th>
             <th className="px-3 py-2.5">Actualizado</th>
             <th className="px-3 py-2.5 text-right">Vistas</th>
           </tr>
@@ -1010,25 +1176,37 @@ function FileTable({
               <tr
                 key={d.id}
                 onClick={() => onOpen(d)}
-                className="fila-clic border-b border-border/60 last:border-0"
+                className={cn("fila-clic border-b border-border/60 last:border-0", porRevisar(d) && "bg-crit/5")}
               >
                 <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <FileText className="size-4 shrink-0 text-crit" />
+                  <div className="flex items-start gap-2.5">
+                    <FileText className={cn("mt-0.5 size-4 shrink-0", pdf ? "text-crit" : "text-muted-foreground/60")} />
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{d.title}</p>
-                      {d.descripcion && <p className="truncate text-xs text-muted-foreground">{d.descripcion}</p>}
+                      <p className="font-medium leading-snug">
+                        <Resaltar texto={d.title} termino={termino} />
+                      </p>
+                      {d.descripcion && <p className="line-clamp-1 text-xs text-muted-foreground">{d.descripcion}</p>}
+                      {(!pdf || porRevisar(d)) && (
+                        <div className="mt-1 flex gap-1">
+                          <EstadoDoc doc={d} pdf={pdf} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </td>
                 {showFolder && (
-                  <td className="px-3 py-2.5 text-muted-foreground">{folderById.get(d.folder_id ?? "")?.name ?? "Inicio"}</td>
+                  <td className="px-3 py-2.5 text-xs text-muted-foreground">{folderById.get(d.folder_id ?? "")?.name ?? "Inicio"}</td>
                 )}
-                <td className="max-w-[220px] truncate px-3 py-2.5 text-xs text-muted-foreground">
-                  {pdf?.file_name ?? <Badge variant="warn">Sin PDF</Badge>}
+                <td className="px-3 py-2.5">
+                  <div className="flex flex-wrap gap-1">
+                    {(d.tags ?? []).slice(0, 4).map((t) => (
+                      <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
                 </td>
-                <td className="num px-3 py-2.5 text-xs text-muted-foreground">{formatBytes(pdf?.file_size)}</td>
-                <td className="px-3 py-2.5 text-xs text-muted-foreground">{formatDate(d.updated_at)}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">{formatDate(d.updated_at)}</td>
                 <td className="num px-3 py-2.5 text-right text-xs text-muted-foreground">{d.views ?? 0}</td>
               </tr>
             );
@@ -1482,7 +1660,7 @@ function DocViewer({
           <ArrowLeft /> Volver
         </Button>
         <nav className="flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground">
-          <span>Inicio</span>
+          <span>Instructivos</span>
           {breadcrumb.map((b) => (
             <span key={b.id} className="inline-flex items-center gap-1">
               <ChevronRight className="size-3.5" />
@@ -1493,7 +1671,7 @@ function DocViewer({
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="panel overflow-hidden">
+        <div className="panel h-fit overflow-hidden">
           {viendo && (
             <div className="flex flex-wrap items-center gap-2 border-b border-warn/40 bg-warn/10 px-3 py-2 text-[13px]">
               <span>
@@ -1511,9 +1689,12 @@ function DocViewer({
           ) : pdfSrc ? (
             <VisorPdf src={pdfSrc} className="h-[min(calc(var(--av)*0.78),900px)]" />
           ) : (
-            <div className="flex h-[calc(var(--av)*0.50)] flex-col items-center justify-center gap-3 bg-grid text-center">
-              <FileText className="size-8 text-muted-foreground" />
+            <div className="flex flex-col items-center justify-center gap-2 bg-grid px-6 py-10 text-center">
+              <FileText className="size-7 text-muted-foreground" />
               <p className="text-sm font-medium">Este instructivo todavía no tiene PDF</p>
+              <p className="max-w-xs text-xs text-muted-foreground">
+                {canWrite ? "Subilo para que el equipo pueda leerlo y buscar dentro del texto." : "Avisale a quien lo cargó para que suba el documento."}
+              </p>
               {canWrite && (
                 <Button onClick={() => replaceInput.current?.click()} disabled={replacing}>
                   {replacing ? <Loader2 className="animate-spin" /> : <Upload />} Subir PDF
@@ -1582,21 +1763,60 @@ function DocViewer({
                     ))}
                   </div>
                 )}
+                <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="size-3.5" /> {vistas(doc.views)}
+                  </span>
+                  <span>Actualizado {formatDate(doc.updated_at)}</span>
+                </p>
               </div>
+
+              {(pdf || canWrite) && (
+                <div className="flex gap-2">
+                  {pdf && (
+                    <Button onClick={descargar} disabled={!pdfSrc} className="flex-1">
+                      <Download /> Descargar
+                    </Button>
+                  )}
+                  {canWrite && (
+                    <Button variant="outline" onClick={() => setEditing(true)} className="flex-1">
+                      <Pencil /> Editar
+                    </Button>
+                  )}
+                  {canWrite && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" aria-label="Más acciones">
+                          <MoreVertical />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {pdf && (
+                          <DropdownMenuItem onClick={() => replaceInput.current?.click()} disabled={replacing}>
+                            <RefreshCw /> Reemplazar PDF
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem onClick={() => setEditing(true)}>
+                          <FolderInput /> Mover a otra carpeta
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="text-destructive" onClick={() => setConfirmDelete(true)}>
+                          <Trash2 /> Eliminar
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+              )}
 
               <ChecklistInstructivo docId={doc.id} titulo={doc.title} pasos={doc.pasos ?? []} canWrite={canWrite} onChanged={onChanged} />
 
               <PanelInstructivo docId={doc.id} canWrite={canWrite} viendo={viendo?.id ?? null} onVerVersion={setViendo} onCambio={onChanged} />
 
-              <dl className="grid grid-cols-2 gap-3 border-y border-border/70 py-4 text-[13px]">
-                <Meta label="Archivo" value={pdf?.file_name ?? "—"} wide />
-                <Meta label="Tamaño" value={formatBytes(pdf?.file_size)} />
-                <Meta label="Vistas" value={String(doc.views ?? 0)} />
-                <Meta label="Creado" value={formatDate(doc.created_at)} />
-                <Meta label="Actualizado" value={formatDate(doc.updated_at)} />
-                <div className="col-span-2 min-w-0">
-                  <dt className="eyebrow">Revisión</dt>
-                  <dd className="mt-1 flex flex-wrap items-center gap-2">
+              {(doc.review_by || canWrite) && (
+                <div className="border-t border-border/70 pt-4 text-[13px]">
+                  <p className="eyebrow">Revisión</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     {doc.review_by ? (
                       <span className={cn("font-medium", porRevisar(doc) && "text-crit")}>
                         {porRevisar(doc) ? "Para revisar desde el " : "Próxima: "}
@@ -1618,32 +1838,22 @@ function DocViewer({
                         </SelectContent>
                       </Select>
                     )}
-                  </dd>
+                  </div>
                 </div>
-              </dl>
+              )}
 
-              <div className="grid gap-2">
-                <Button onClick={descargar} disabled={!pdfSrc}>
-                  <Download /> Descargar PDF
-                </Button>
-                {canWrite && (
-                  <>
-                    <Button variant="outline" onClick={() => setEditing(true)}>
-                      <Pencil /> Editar información
-                    </Button>
-                    <Button variant="outline" onClick={() => replaceInput.current?.click()} disabled={replacing}>
-                      {replacing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                      {pdf ? "Reemplazar PDF" : "Subir PDF"}
-                    </Button>
-                    <Button variant="outline" onClick={() => setEditing(true)}>
-                      <FolderInput /> Mover a otra carpeta
-                    </Button>
-                    <Button variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDelete(true)}>
-                      <Trash2 /> Eliminar
-                    </Button>
-                  </>
-                )}
-              </div>
+              <details className="group border-t border-border/70 pt-3 text-[13px]">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+                  <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" /> Más datos
+                </summary>
+                <dl className="mt-3 grid grid-cols-2 gap-3">
+                  {pdf && <Meta label="Archivo" value={pdf.file_name} wide />}
+                  {pdf && <Meta label="Tamaño" value={formatBytes(pdf.file_size)} />}
+                  <Meta label="Vistas" value={String(doc.views ?? 0)} />
+                  <Meta label="Creado" value={formatDate(doc.created_at)} />
+                  <Meta label="Actualizado" value={formatDate(doc.updated_at)} />
+                </dl>
+              </details>
             </>
           )}
         </aside>

@@ -3239,10 +3239,14 @@ export const apiRpc = createServerFn({ method: "POST" })
       if (!term) return { data: [], error: null };
       const like = `%${term.replace(/[%_]/g, "\\$&")}%`;
       const result = await query(
-        `select id, folder_id, title, tags, views, updated_at from wiki_docs
+        `select id, folder_id, title, tags, views, updated_at,
+                -- Pedazo del PDF donde aparece la palabra, para mostrarlo en el resultado.
+                case when strpos(lower(coalesce(texto_pdf, '')), lower($2)) > 0
+                     then regexp_replace(substr(texto_pdf, greatest(1, strpos(lower(texto_pdf), lower($2)) - 70), 180), '\\s+', ' ', 'g') end as fragmento
+           from wiki_docs
           where title ilike $1 or content ilike $1 or coalesce(texto_pdf, '') ilike $1 or array_to_string(tags, ' ') ilike $1
           order by updated_at desc limit 50`,
-        [like],
+        [like, term],
       ).catch(() =>
         query(
           `select id, folder_id, title, tags, views, updated_at from wiki_docs where title ilike $1 or content ilike $1 or array_to_string(tags, ' ') ilike $1 order by updated_at desc limit 50`,
