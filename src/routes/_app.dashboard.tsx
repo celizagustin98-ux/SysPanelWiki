@@ -1,19 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowRight,
-  BookOpen,
-  Boxes,
-  CalendarClock,
-  ClipboardList,
-  Clock3,
-  KeyRound,
-  Printer,
-  Ticket,
-  UserRound,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ClipboardList, Hand, Loader2, Plus, Ticket } from "lucide-react";
+import { toast } from "sonner";
 import { format, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -40,18 +29,13 @@ export const Route = createFileRoute("/_app/dashboard")({
 
 type TareaLite = {
   id: string;
+  numero?: number | null;
+  created_at?: string | null;
   titulo: string;
   estado: string;
   prioridad: string;
   vence_el?: string | null;
   asignado_a?: string | null;
-};
-
-type TonerRow = {
-  id?: string;
-  nombre: string;
-  stock: number | string | null;
-  stock_minimo: number | string | null;
 };
 
 type GuardiaLite = {
@@ -82,20 +66,11 @@ function prettyName(raw?: string | null) {
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 
-function n(value: unknown, fallback = 0) {
-  const x = Number(value);
-  return Number.isFinite(x) ? x : fallback;
-}
-
 // Estados que cierran un ticket (ver ESTADOS en components/tickets/constants.ts).
 const ESTADOS_CERRADOS = ["resuelto", "cerrado", "cancelado", "hecha"];
 
 function isAbierto(estado?: string | null) {
   return !ESTADOS_CERRADOS.includes((estado ?? "").toLowerCase());
-}
-
-function isCritico(t: TonerRow) {
-  return n(t.stock) <= n(t.stock_minimo, 2);
 }
 
 function isAltaPrioridad(p?: string | null) {
@@ -170,10 +145,12 @@ function fmtRango(desde: string, hasta: string) {
 
 type Tend = { tickets?: { creados: number; creados_antes: number; resueltos: number; resueltos_antes: number } | null; toners?: { usados: number; usados_antes: number } | null };
 
-/** "Esta semana" contra los 7 días anteriores; para el administrador también el estado del servidor. */
-function Tendencias() {
-  const { isAdmin } = useAuth();
-  const { data } = useQuery({
+type Pulso = { label: string; valor: number; detalle: string; tono: "ok" | "warn" | "crit" | "info"; to: string; search?: Record<string, string> };
+
+/** Pulso del área en una franja: la cola de tickets y la semana contra la anterior. */
+function PulsoArea({ data, loading }: { data?: { abiertas: number; sinAsignar: number; urgentes: number; vencidas: number }; loading: boolean }) {
+  const { isAdmin, can } = useAuth();
+  const { data: tend } = useQuery({
     queryKey: ["dashboard", "tendencias"],
     staleTime: 5 * 60_000,
     queryFn: async () => ((await api.rpc("tendencias_dashboard")).data ?? {}) as Tend,
@@ -188,47 +165,111 @@ function Tendencias() {
       return (await r.json()) as { disco: { libre: number; total: number } | null; respaldos: { respaldos: { fecha: string }[] } };
     },
   });
-  const filas: { label: string; valor: number; antes: number; bueno: "sube" | "baja" | null; to: string }[] = [];
-  if (data?.tickets) {
-    filas.push({ label: "Tickets creados", valor: data.tickets.creados, antes: data.tickets.creados_antes, bueno: "baja", to: "/tareas" });
-    filas.push({ label: "Tickets resueltos", valor: data.tickets.resueltos, antes: data.tickets.resueltos_antes, bueno: "sube", to: "/tareas" });
+  if (!can("tareas", "view")) return null;
+  const semana = (valor: number, antes: number) => (valor === antes ? "igual que la semana pasada" : `${valor > antes ? "▲" : "▼"} ${Math.abs(valor - antes)} vs. semana pasada`);
+  const celdas: Pulso[] = [
+    { label: "Abiertos", valor: data?.abiertas ?? 0, detalle: "en la cola del área", tono: "info", to: "/tareas" },
+    { label: "Sin asignar", valor: data?.sinAsignar ?? 0, detalle: "esperan a alguien", tono: data?.sinAsignar ? "warn" : "ok", to: "/tareas" },
+    { label: "Prioridad alta", valor: data?.urgentes ?? 0, detalle: "críticos y altos", tono: data?.urgentes ? "crit" : "ok", to: "/tareas" },
+    { label: "Vencidos", valor: data?.vencidas ?? 0, detalle: "pasaron su fecha", tono: data?.vencidas ? "warn" : "ok", to: "/tareas" },
+  ];
+  if (tend?.tickets) {
+    const t = tend.tickets;
+    celdas.push({ label: "Resueltos (7 días)", valor: t.resueltos, detalle: semana(t.resueltos, t.resueltos_antes), tono: t.resueltos >= t.resueltos_antes ? "ok" : "warn", to: "/tareas" });
+    celdas.push({ label: "Nuevos (7 días)", valor: t.creados, detalle: semana(t.creados, t.creados_antes), tono: "info", to: "/tareas" });
   }
-  if (data?.toners) filas.push({ label: "Tóners usados", valor: data.toners.usados, antes: data.toners.usados_antes, bueno: null, to: "/toners" });
   const ultimoRespaldo = sistema?.respaldos.respaldos[0]?.fecha;
   const horasRespaldo = ultimoRespaldo ? (Date.now() - new Date(ultimoRespaldo).getTime()) / 3600_000 : null;
   const usoDisco = sistema?.disco ? 1 - sistema.disco.libre / sistema.disco.total : null;
-  if (!filas.length && !sistema) return null;
 
   return (
-    <div className="panel flex flex-wrap items-stretch gap-x-6 gap-y-3 px-4 py-3">
-      <p className="eyebrow w-full sm:w-auto sm:self-center">Esta semana</p>
-      {filas.map((f) => {
-        const delta = f.valor - f.antes;
-        const mejor = f.bueno === null || delta === 0 ? null : (f.bueno === "sube") === delta > 0;
-        return (
-          <Link key={f.label} to={f.to} className="group min-w-[8.5rem]">
-            <p className="text-xs text-muted-foreground">{f.label}</p>
-            <p className="flex items-baseline gap-2">
-              <span className="num text-lg font-semibold">{f.valor}</span>
-              <span className={cn("num text-xs font-medium", mejor === null ? "text-muted-foreground" : mejor ? "text-ok" : "text-crit")}>
-                {delta === 0 ? "= semana pasada" : `${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)} vs. semana pasada`}
-              </span>
-            </p>
+    <section className="panel overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5">
+        <p className="eyebrow">El área hoy</p>
+        {sistema && (
+          <Link to="/configuracion" search={{ seccion: "salud" }} className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+            <span className="led" data-tone={horasRespaldo == null || horasRespaldo > 48 || (usoDisco ?? 0) > 0.9 ? "crit" : "ok"} />
+            Servidor: {horasRespaldo == null ? "sin respaldos" : horasRespaldo < 24 ? "respaldo de hoy" : `respaldo de hace ${Math.floor(horasRespaldo / 24)} d`}
+            {usoDisco != null && ` · disco ${Math.round(usoDisco * 100)}%`}
           </Link>
-        );
-      })}
-      {sistema && (
-        <Link to="/configuracion" search={{ seccion: "salud" }} className="min-w-[10rem] sm:ml-auto">
-          <p className="text-xs text-muted-foreground">Servidor</p>
-          <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-            <span className={cn("font-medium", horasRespaldo == null || horasRespaldo > 48 ? "text-crit" : "text-foreground")}>
-              {horasRespaldo == null ? "Sin respaldos" : horasRespaldo < 24 ? "Respaldo de hoy" : `Respaldo de hace ${Math.floor(horasRespaldo / 24)} d`}
-            </span>
-            {usoDisco != null && (
-              <span className={cn("text-xs", usoDisco > 0.9 ? "text-crit" : "text-muted-foreground")}>disco {Math.round(usoDisco * 100)}% usado</span>
-            )}
-          </p>
-        </Link>
+        )}
+      </div>
+      <div className="grid grid-cols-2 divide-border/60 sm:grid-cols-3 xl:grid-cols-6 [&>*]:border-border/60 [&>*]:border-b xl:[&>*]:border-b-0 [&>*:not(:last-child)]:border-r">
+        {celdas.map((c) => (
+          <Link key={c.label} to={c.to} search={c.search as never} className="group px-4 py-3 transition-colors hover:bg-primary/5">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="led" data-tone={c.tono} data-pulse={c.tono === "crit"} />
+              {c.label}
+            </p>
+            <p
+              className={cn(
+                "num mt-0.5 text-2xl font-semibold tracking-tight",
+                c.tono === "crit" && "text-crit",
+                c.tono === "warn" && "text-[color-mix(in_oklab,var(--warn),var(--foreground)_20%)]",
+              )}
+            >
+              {loading ? <span className="skeleton inline-block h-6 w-10 align-middle" /> : <CountUp value={c.valor} />}
+            </p>
+            <p className="truncate text-[11.5px] text-muted-foreground">{c.detalle}</p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type Alerta = { id: string; tipo: string; tono: "crit" | "warn" | "info"; titulo: string; cuerpo: string; link: string };
+
+// Lo que ya está en "Tu día" o en la lista de tickets no se repite acá.
+const ALERTAS_REPETIDAS = new Set(["vencidos", "sin-asignar"]);
+const ORDEN_TONO = { crit: 0, warn: 1, info: 2 } as const;
+
+/** Lo que necesita atención en el área (antes quedaba escondido en la campanita, solapa "Área"). */
+function ParaAtender() {
+  // Misma consulta que la campanita: no suma pedidos al servidor.
+  const { data, isLoading } = useQuery({
+    queryKey: ["notificaciones"],
+    queryFn: async () => {
+      const { data, error } = (await api.rpc("notificaciones")) as { data: { alertas: Alerta[] } | null; error: Error | null };
+      if (error) throw error;
+      return data ?? { items: [], no_leidas: 0, alertas: [] };
+    },
+    staleTime: 20_000,
+  });
+  const alertas = (data?.alertas ?? []).filter((a) => !ALERTAS_REPETIDAS.has(a.id)).sort((a, b) => ORDEN_TONO[a.tono] - ORDEN_TONO[b.tono]);
+
+  return (
+    <div className="panel flex flex-col overflow-hidden lg:col-span-2">
+      <PanelHeader
+        icon={AlertTriangle}
+        title="Para atender en el área"
+        action={alertas.length ? <span className="num rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{alertas.length}</span> : null}
+      />
+      {isLoading ? (
+        <div className="space-y-2 p-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="skeleton h-9" />
+          ))}
+        </div>
+      ) : alertas.length === 0 ? (
+        <div className="flex flex-1 items-center gap-3 px-4 py-8 text-sm text-muted-foreground">
+          <CheckCircle2 className="size-5 text-ok" /> Todo en orden: no hay nada pendiente en el área.
+        </div>
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {alertas.slice(0, 7).map((a) => (
+            <li key={a.id}>
+              <Link to={a.link} className="group flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-primary/5">
+                <span className="mt-1.5 led" data-tone={a.tono} data-pulse={a.tono === "crit"} />
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block text-[13.5px] font-medium", a.tono === "crit" && "text-crit")}>{a.titulo}</span>
+                  <span className="line-clamp-1 text-xs text-muted-foreground">{a.cuerpo}</span>
+                </span>
+                <ArrowRight className="mt-1 size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -245,21 +286,18 @@ function Dashboard() {
       const now = new Date();
       const today = format(now, "yyyy-MM-dd");
 
-      const [tareas, toners, guardias, misTareas] = await Promise.all([
+      const [tareas, guardias] = await Promise.all([
         safeList<TareaLite>(
-          // Solo los abiertos: los números del inicio no usan el historial (antes se traían todos los tickets).
+          // Solo los abiertos: los números del inicio no usan el historial.
           api
             .from("tareas")
-            .select("id, titulo, estado, prioridad, vence_el, asignado_a")
+            .select("id, numero, titulo, estado, prioridad, vence_el, asignado_a, created_at")
             .neq("estado", "cerrado")
             .neq("estado", "cancelado")
             .neq("estado", "resuelto"),
         ),
-        safeList<TonerRow>(
-          api.from("toner_modelos").select("id, nombre, stock, stock_minimo"),
-        ),
         safeList<GuardiaLite>(
-          // Solo guardias vigentes o futuras: antes traía las 120 más viejas y nunca encontraba la actual.
+          // Solo guardias vigentes o futuras.
           api
             .from("guardias")
             .select("id, operador_nombre, desde, hasta, notas")
@@ -267,39 +305,22 @@ function Dashboard() {
             .order("desde")
             .limit(60),
         ),
-        safeList<TareaLite>(
-          api
-            .from("tareas")
-            .select("id, titulo, estado, prioridad, vence_el")
-            .eq("asignado_a", user?.id ?? "")
-            .order("updated_at", { ascending: false })
-            .limit(40),
-        ),
       ]);
 
       const abiertas = tareas.filter((t) => isAbierto(t.estado));
-      const urgentes = abiertas.filter((t) => isAltaPrioridad(t.prioridad));
-      const vencidas = abiertas.filter(
-        (t) => t.vence_el && String(t.vence_el).slice(0, 10) < today,
-      );
-      const criticos = toners.filter(isCritico).length;
-
-      const rank = (p: string) => {
-        if (isAltaPrioridad(p)) return 0;
-        if ((p ?? "").toLowerCase() === "media") return 1;
-        return 2;
+      const rank = (t: TareaLite) => {
+        const vencido = t.vence_el && String(t.vence_el).slice(0, 10) < today ? 0 : 1;
+        const p = isAltaPrioridad(t.prioridad) ? 0 : (t.prioridad ?? "").toLowerCase() === "media" ? 1 : 2;
+        return vencido * 10 + p;
       };
+      const ordenadas = abiertas.slice().sort((a, b) => rank(a) - rank(b) || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
 
       return {
         abiertas: abiertas.length,
         sinAsignar: abiertas.filter((t) => !t.asignado_a).length,
-        urgentes: urgentes.length,
-        vencidas: vencidas.length,
-        criticos,
-        colaArea: abiertas
-          .slice()
-          .sort((a, b) => rank(a.prioridad) - rank(b.prioridad))
-          .slice(0, 6),
+        urgentes: abiertas.filter((t) => isAltaPrioridad(t.prioridad)).length,
+        vencidas: abiertas.filter((t) => t.vence_el && String(t.vence_el).slice(0, 10) < today).length,
+        tickets: ordenadas,
         guardia: resolveGuardiaAhora(guardias, now),
         proximas: guardias
           .map((g) => ({ ...g, s: parseLocal(g.desde) ?? new Date(g.desde) }))
@@ -307,7 +328,6 @@ function Dashboard() {
           .sort((a, b) => a.s.getTime() - b.s.getTime())
           .slice(1, 5)
           .map(({ operador_nombre, desde }) => ({ operador_nombre, desde })),
-        misTareas: misTareas.filter((t) => isAbierto(t.estado)).slice(0, 8),
       };
     },
     staleTime: 30_000,
@@ -317,67 +337,25 @@ function Dashboard() {
   const guardia = data?.guardia ?? null;
   const saludo = saludoSegunHora();
 
-  type Kpi = {
-    modulo: "tareas" | "toners";
-    label: string;
-    value: number;
-    detail: string;
-    icon: typeof Ticket;
-    to: string;
-    tone: "ok" | "warn" | "crit" | "info";
-  };
-  const kpis: Kpi[] = [
-    {
-      modulo: "tareas",
-      label: "Tickets abiertos",
-      value: data?.abiertas ?? 0,
-      detail: `${data?.sinAsignar ?? 0} sin asignar`,
-      icon: Ticket,
-      to: "/tareas",
-      tone: (data?.sinAsignar ?? 0) > 0 ? "warn" : "info",
-    },
-    {
-      modulo: "tareas",
-      label: "Prioridad alta",
-      value: data?.urgentes ?? 0,
-      detail: "críticos y altos",
-      icon: AlertTriangle,
-      to: "/tareas",
-      tone: (data?.urgentes ?? 0) > 0 ? "crit" : "ok",
-    },
-    {
-      modulo: "tareas",
-      label: "Vencidos",
-      value: data?.vencidas ?? 0,
-      detail: "fecha límite superada",
-      icon: Clock3,
-      to: "/tareas",
-      tone: (data?.vencidas ?? 0) > 0 ? "warn" : "ok",
-    },
-    {
-      modulo: "toners",
-      label: "Tóners críticos",
-      value: data?.criticos ?? 0,
-      detail: "bajo stock mínimo",
-      icon: Printer,
-      to: "/toners",
-      tone: (data?.criticos ?? 0) > 0 ? "crit" : "ok",
-    },
-  ];
-
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         eyebrow={fecha}
         title={`${saludo}, ${nombre}`}
-        description="Estado del área en tiempo real: cola de tickets, guardia y stock crítico."
+        description="Arriba lo tuyo; abajo, cómo está el área y qué hay que atender."
         action={
           <div className="flex items-center gap-2">
             {isFetching && !isLoading && (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="led" data-tone="info" data-pulse="true" /> Actualizando
               </span>
+            )}
+            {can("tareas", "create") && (
+              <Button asChild size="sm" variant="outline">
+                <Link to="/tareas" search={{ nuevo: "1" } as never}>
+                  <Plus /> Nuevo ticket
+                </Link>
+              </Button>
             )}
             {can("tareas", "view") && (
               <Button asChild size="sm">
@@ -392,56 +370,14 @@ function Dashboard() {
 
       <MiDia />
 
-      {kpis.some((k) => can(k.modulo, "view")) && (
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 stagger">
-        {kpis.filter((k) => can(k.modulo, "view")).map((k) => (
-          <Link key={k.label} to={k.to} className="kpi-cell panel-hover group block">
-            <div className="flex items-start justify-between gap-2">
-              <p className="kpi-label flex items-center gap-2">
-                <span className="led" data-tone={k.tone} data-pulse={k.tone === "crit"} />
-                {k.label}
-              </p>
-              <k.icon className="size-4 text-muted-foreground transition-colors group-hover:text-primary" />
-            </div>
-            <p
-              className={cn(
-                "kpi-value",
-                k.tone === "crit" && "text-crit",
-                k.tone === "warn" && "text-[color-mix(in_oklab,var(--warn),var(--foreground)_20%)]",
-              )}
-            >
-              {isLoading ? <span className="skeleton inline-block h-7 w-14 align-middle" /> : <CountUp value={k.value} />}
-            </p>
-            <p className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-              {k.detail}
-              <ArrowRight className="size-3.5 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
-            </p>
-          </Link>
-        ))}
-      </div>
-      )}
-
-      <Tendencias />
+      <PulsoArea data={data} loading={isLoading} />
 
       <div className="grid gap-4 lg:grid-cols-3">
+        <ParaAtender />
         <GuardiaCard guardia={guardia} proximas={data?.proximas ?? []} loading={isLoading} canOpen={can("guardias", "view")} />
-
-        <TicketList
-          title="Asignados a vos"
-          icon={UserRound}
-          loading={isLoading}
-          items={data?.misTareas ?? []}
-          empty="No tenés tickets asignados. Buen momento para tomar uno de la cola."
-        />
-
-        <TicketList
-          title="Cola del área"
-          icon={ClipboardList}
-          loading={isLoading}
-          items={data?.colaArea ?? []}
-          empty="Cola vacía: no hay tickets abiertos."
-        />
       </div>
+
+      {can("tareas", "view") && <TicketsInicio tickets={data?.tickets ?? []} loading={isLoading} />}
     </div>
   );
 }
@@ -611,51 +547,98 @@ const PRIORIDAD_DOT: Record<string, "crit" | "warn" | "info" | undefined> = {
   media: "info",
 };
 
-function TicketList({
-  title,
-  icon,
-  items,
-  loading,
-  empty,
-}: {
-  title: string;
-  icon: typeof Ticket;
-  items: TareaLite[];
-  loading: boolean;
-  empty: string;
-}) {
+type VistaTickets = "sin-asignar" | "mios" | "todos";
+
+/** Tickets en una sola lista: sin asignar (para tomar), los míos y toda la cola. */
+function TicketsInicio({ tickets, loading }: { tickets: TareaLite[]; loading: boolean }) {
+  const { user, can } = useAuth();
+  const qc = useQueryClient();
+  const [tomando, setTomando] = useState<string | null>(null);
+  const sinAsignar = tickets.filter((t) => !t.asignado_a);
+  const mios = tickets.filter((t) => t.asignado_a === user?.id);
+  const [vista, setVista] = useState<VistaTickets | null>(null);
+  const actual: VistaTickets = vista ?? (sinAsignar.length ? "sin-asignar" : mios.length ? "mios" : "todos");
+  const lista = actual === "sin-asignar" ? sinAsignar : actual === "mios" ? mios : tickets;
+  const hoy = format(new Date(), "yyyy-MM-dd");
+  const puedeTomar = can("tareas", "edit") && !!user?.id;
+
+  const tomar = async (t: TareaLite) => {
+    if (!user?.id) return;
+    setTomando(t.id);
+    const { error } = await api.from("tareas").update({ asignado_a: user.id, estado: "asignado" }).eq("id", t.id);
+    setTomando(null);
+    if (error) return toast.error(error.message);
+    toast.success(`${t.numero ? `#${t.numero} ` : ""}asignado a vos`);
+    void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    void qc.invalidateQueries({ queryKey: ["mi_dia"] });
+  };
+
+  const pestañas: [VistaTickets, string, number][] = [
+    ["sin-asignar", "Sin asignar", sinAsignar.length],
+    ["mios", "Míos", mios.length],
+    ["todos", "Toda la cola", tickets.length],
+  ];
+
   return (
-    <div className="panel flex flex-col overflow-hidden">
-      <PanelHeader
-        icon={icon}
-        title={title}
-        action={<span className="num rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{items.length}</span>}
-      />
-      <div className="flex-1 p-1.5">
-        {loading ? (
-          <div className="space-y-2 p-2.5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="skeleton h-5" />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <p className="px-3 py-8 text-center text-[13px] text-muted-foreground">{empty}</p>
-        ) : (
-          <div className="stagger">
-            {items.map((t) => (
-              <Link
-                key={t.id}
-                to="/tareas"
-                className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] transition-colors hover:bg-accent/50"
-              >
-                <span className="led" data-tone={PRIORIDAD_DOT[(t.prioridad ?? "").toLowerCase()]} />
-                <span className="min-w-0 flex-1 truncate">{t.titulo}</span>
-                <span className="shrink-0 text-[11px] capitalize text-muted-foreground">{t.prioridad}</span>
-              </Link>
-            ))}
-          </div>
-        )}
+    <div className="panel overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5">
+        <p className="flex items-center gap-2 text-[13px] font-semibold">
+          <ClipboardList className="size-4 text-primary" /> Tickets
+        </p>
+        <div className="ml-auto flex gap-1 rounded-lg bg-muted/60 p-0.5">
+          {pestañas.map(([k, label, n]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setVista(k)}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                actual === k ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label} <span className="num text-muted-foreground">{n}</span>
+            </button>
+          ))}
+        </div>
       </div>
+      {loading ? (
+        <div className="space-y-2 p-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="skeleton h-6" />
+          ))}
+        </div>
+      ) : lista.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">
+          {actual === "sin-asignar" ? "No hay tickets esperando: todos tienen a alguien." : actual === "mios" ? "No tenés tickets asignados." : "Cola vacía: no hay tickets abiertos."}
+        </p>
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {lista.slice(0, 8).map((t) => {
+            const vencido = !!t.vence_el && String(t.vence_el).slice(0, 10) < hoy;
+            return (
+              <li key={t.id} className="flex items-center gap-2.5 px-4 py-2 text-[13px] transition-colors hover:bg-primary/5">
+                <span className="led shrink-0" data-tone={PRIORIDAD_DOT[(t.prioridad ?? "").toLowerCase()]} />
+                <Link to="/tareas" search={{ ticket: t.id } as never} className="flex min-w-0 flex-1 items-center gap-2">
+                  {t.numero && <span className={cn("num shrink-0 text-xs", vencido ? "font-semibold text-crit sm:font-normal sm:text-muted-foreground" : "text-muted-foreground")}>#{t.numero}</span>}
+                  <span className="min-w-0 truncate">{t.titulo}</span>
+                </Link>
+                {vencido && <span className="hidden shrink-0 rounded-full bg-crit/12 px-2 py-0.5 text-[11px] font-medium text-crit sm:inline">Vencido</span>}
+                <span className="hidden shrink-0 text-[11px] capitalize text-muted-foreground sm:inline">{t.prioridad}</span>
+                {!t.asignado_a && puedeTomar && (
+                  <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={tomando === t.id} onClick={() => void tomar(t)}>
+                    {tomando === t.id ? <Loader2 className="animate-spin" /> : <Hand />} Tomar
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {lista.length > 8 && (
+        <Link to="/tareas" className="block border-t border-border/70 px-4 py-2 text-center text-xs font-medium text-primary hover:bg-primary/5">
+          Ver los {lista.length} en la bandeja
+        </Link>
+      )}
     </div>
   );
 }
