@@ -545,22 +545,21 @@ export function PageHeader({
   eyebrow?: string;
 }) {
   const right = action ?? children;
-  const marca = useMarca();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const item = NAV.find((n) => pathname.startsWith(n.to));
   const Icon = item?.icon;
   // En el propio Centro de ayuda no hace falta el botón.
   const tema = pathname.startsWith("/ayuda") ? null : temaDeRuta(pathname);
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3.5 sm:flex-[1_1_20rem]">
         {Icon && (
           <div className="hidden size-10 shrink-0 place-items-center rounded-xl border border-border bg-card text-primary shadow-xs sm:grid">
             <Icon className="size-5" />
           </div>
         )}
-        <div className="min-w-0 space-y-1">
-          <p className="eyebrow">{eyebrow ?? item?.hint ?? marca.nombre}</p>
+        <div className="min-w-0 space-y-0.5">
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h1 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight sm:text-[1.4rem]">
             {title}
             {tema && (

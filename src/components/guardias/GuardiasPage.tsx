@@ -245,6 +245,18 @@ export function GuardiasPage() {
     const e = parseLocal(g.hasta) ?? new Date(g.hasta);
     return s <= now && e >= now && !isVacacion(g);
   });
+  // Fuera del turno (por ejemplo de día) se muestra quién entra después, en lugar de alarmar con «Sin cobertura».
+  const proxima = actual
+    ? undefined
+    : periodGuardias
+        .filter((g) => !isVacacion(g) && (parseLocal(g.desde) ?? new Date(g.desde)) > now)
+        .sort((a, b) => (parseLocal(a.desde) ?? new Date(a.desde)).getTime() - (parseLocal(b.desde) ?? new Date(b.desde)).getTime())[0];
+  const cuandoEmpieza = (desde: string) => {
+    const d = parseLocal(desde) ?? parseISO(desde);
+    const hoy = format(now, "yyyy-MM-dd") === format(d, "yyyy-MM-dd");
+    const manana = format(new Date(now.getTime() + 86_400_000), "yyyy-MM-dd") === format(d, "yyyy-MM-dd");
+    return `entra ${hoy ? "hoy" : manana ? "mañana" : format(d, "EEE dd/MM", { locale: es })} a las ${format(d, "HH:mm")}`;
+  };
 
   const huecos = useMemo(
     () => days.filter((d) => !assignmentByDay.has(ymd(d))),
@@ -433,7 +445,7 @@ export function GuardiasPage() {
     <div className="space-y-5">
       <PageHeader
         title="Guardias / Horarios"
-        description="Guardias nocturnas, horario semanal del equipo, horas extras y liquidación del período 21→20."
+        description="Guardias nocturnas, horarios, horas extras y liquidación (21→20)."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -511,14 +523,16 @@ export function GuardiasPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 stagger">
         <div className="kpi-cell">
           <p className="kpi-label flex items-center gap-2">
-            <span className="led" data-tone={actual ? "ok" : "crit"} data-pulse="true" />
-            De guardia ahora
+            <span className="led" data-tone={actual ? "ok" : proxima ? "info" : "crit"} data-pulse={!!actual || !proxima} />
+            {actual ? "De guardia ahora" : proxima ? "Próxima guardia" : "De guardia ahora"}
           </p>
-          <p className="mt-2 truncate text-lg font-semibold tracking-tight">{actual?.operador_nombre ?? "Sin cobertura"}</p>
+          <p className="mt-2 text-lg font-semibold leading-snug tracking-tight">{actual?.operador_nombre ?? proxima?.operador_nombre ?? "Sin cobertura cargada"}</p>
           <p className="num mt-0.5 text-xs text-muted-foreground">
             {actual
               ? `hasta ${format(parseLocal(actual.hasta) ?? parseISO(actual.hasta), "EEE dd/MM HH:mm", { locale: es })}`
-              : "No hay un turno vigente en este momento"}
+              : proxima
+                ? cuandoEmpieza(proxima.desde)
+                : "No hay turnos próximos en la planilla"}
           </p>
         </div>
         <div className="kpi-cell">

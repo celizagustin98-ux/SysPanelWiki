@@ -160,7 +160,7 @@ function ConfiguracionPage() {
     <div className="space-y-4">
       <PageHeader
         title="Configuración"
-        description="Accesos, auditoría, calendario, reportes y estado del sistema."
+        description="Usuarios, permisos, respaldos y estado del sistema."
       />
 
       <div className="grid gap-5 xl:grid-cols-[220px_minmax(0,1fr)]">

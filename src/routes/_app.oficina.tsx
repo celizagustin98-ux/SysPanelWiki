@@ -137,7 +137,7 @@ function OficinaPage() {
 
   return (
     <div className="space-y-3.5">
-      <PageHeader title="Oficina" description="Herramientas del día a día: teléfonos internos, pedidos de compra, la agenda de proveedores y el historial de actualizaciones de sistemas." />
+      <PageHeader title="Oficina" description="Internos, pedidos de compra, proveedores y actualizaciones de sistemas." />
 
       <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1 shadow-xs">
         {(

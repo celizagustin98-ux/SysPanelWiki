@@ -22,7 +22,7 @@ function Ayuda() {
     <div>
       <PageHeader
         title="Centro de ayuda"
-        description="Cómo se usa cada módulo, paso a paso. Buscá una palabra o elegí un tema; también se puede descargar como manual en PDF."
+        description="Cómo se usa cada módulo, paso a paso."
       />
       <CentroAyuda
         temaInicial={tema}
