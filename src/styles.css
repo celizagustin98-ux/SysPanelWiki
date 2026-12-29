@@ -9,7 +9,7 @@
 
 /*
  * Nodara — Centro de Operaciones del Área de Sistemas
- * Paleta Bruma: fondos y menú calmos; el azul queda solo para lo activo, los números y la acción principal.
+ * Paleta Bruma: fondos calmos y menú lateral azul noche en los dos modos, para que se distinga; el azul vivo queda solo para lo activo, los números y la acción principal.
  * Estilo Hoja: el contenido es una hoja redondeada apoyada sobre el color del menú.
  */
 
@@ -25,6 +25,8 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-campo: var(--campo);
+  --color-realce: var(--realce);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -76,99 +78,104 @@
 :root,
 .claro {
   --radius: 0.75rem;
-  --background: #e4eaf1;
-  --surface: #d9e1eb;
-  --foreground: #101827;
-  --card: #f8fafc;
-  --card-foreground: #101827;
-  --popover: #fbfcfe;
-  --popover-foreground: #101827;
-  --primary: #2355b8;
+  --background: #ced7e2;
+  --surface: #c0ccda;
+  --foreground: #0d1522;
+  --card: #eef2f7;
+  --card-foreground: #0d1522;
+  /* Campos para escribir (claros, hundidos) y botones apoyados. */
+  --campo: #fafcfe;
+  --realce: #f6f9fc;
+  --popover: #f4f7fb;
+  --popover-foreground: #0d1522;
+  --primary: #19459d;
   --primary-foreground: #ffffff;
-  --secondary: #d9e2ed;
-  --secondary-foreground: #101827;
-  --muted: #dce4ed;
-  --muted-foreground: #414d5f;
-  --accent: #d3e1f8;
-  --accent-foreground: #173671;
-  --destructive: #a81c24;
+  --secondary: #cdd8e5;
+  --secondary-foreground: #0d1522;
+  --muted: #d8e1eb;
+  --muted-foreground: #303c4d;
+  --accent: #c3d6f6;
+  --accent-foreground: #12305f;
+  --destructive: #8d121b;
   --destructive-foreground: #ffffff;
-  --border: #bdc9d7;
-  --input: #9dadc0;
-  --ring: #2355b8;
-  --ok: #0a6236;
-  --warn: #7d4900;
-  --crit: #a81c24;
-  --info: #2355b8;
-  --chart-1: #2355b8;
-  --chart-2: #0a6236;
-  --chart-3: #7d4900;
+  --border: #a7b6c8;
+  --input: #8496ac;
+  --ring: #19459d;
+  --ok: #07552f;
+  --warn: #6b3e00;
+  --crit: #8d121b;
+  --info: #19459d;
+  --chart-1: #19459d;
+  --chart-2: #07552f;
+  --chart-3: #6b3e00;
   --chart-4: #5f43a5;
-  --chart-5: #a81c24;
-  --sidebar: #cfd9e5;
-  --sidebar-foreground: #101827;
-  --sidebar-mute: #3c495b;
-  --sidebar-primary: #1e4ba3;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f8fafc;
-  --sidebar-accent-foreground: #1e4ba3;
-  --sidebar-border: #b4c2d2;
-  --sidebar-ring: #2355b8;
+  --chart-5: #8d121b;
+  --sidebar: #1f2d49;
+  --sidebar-foreground: #f5f8fd;
+  --sidebar-mute: #c5d1e4;
+  --sidebar-primary: #a9c6ff;
+  --sidebar-primary-foreground: #0e1a33;
+  --sidebar-accent: #2f63c9;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #3a4c6e;
+  --sidebar-ring: #a9c6ff;
   --grid-line: rgb(24 33 47 / 5%);
-  --shadow-xs: 0 1px 1px rgb(24 45 80 / 5%);
-  --shadow-sm: 0 1px 3px rgb(24 45 80 / 8%);
-  --shadow-md: 0 8px 20px -6px rgb(24 45 80 / 16%), 0 2px 4px rgb(24 45 80 / 5%);
+  --shadow-xs: 0 1px 2px rgb(15 30 60 / 14%);
+  --shadow-sm: 0 1px 3px rgb(15 30 60 / 20%);
+  --shadow-md: 0 10px 24px -8px rgb(15 30 60 / 32%), 0 2px 5px rgb(15 30 60 / 12%);
   --shadow-lg: 0 20px 44px -14px rgb(24 45 80 / 26%);
-  --shadow-panel: 0 0 0 1px var(--border), 0 1px 2px rgb(24 45 80 / 4%);
-  --shadow-hoja: 0 0 0 1px rgb(24 45 80 / 14%), 0 10px 30px -12px rgb(24 45 80 / 28%);
+  --shadow-panel: 0 0 0 1px var(--border), 0 1px 2px rgb(15 30 60 / 10%), 0 10px 22px -14px rgb(15 30 60 / 40%);
+  --shadow-hoja: -10px 0 28px -10px rgb(6 14 32 / 55%);
 }
 
 .dark {
-  --background: #141922;
-  --surface: #1a212c;
-  --foreground: #f1f4f9;
-  --card: #212936;
-  --card-foreground: #f1f4f9;
-  --popover: #2a3342;
-  --popover-foreground: #f1f4f9;
-  --primary: #9bbbff;
+  --background: #1d2533;
+  --surface: #242e3e;
+  --foreground: #f5f7fb;
+  --card: #2b3648;
+  --card-foreground: #f5f7fb;
+  --campo: #1c2533;
+  --realce: #394860;
+  --popover: #364359;
+  --popover-foreground: #f5f7fb;
+  --primary: #a6c3ff;
   --primary-foreground: #0e1a33;
-  --secondary: #344051;
-  --secondary-foreground: #f1f4f9;
-  --muted: #2d3746;
-  --muted-foreground: #b8c3d2;
-  --accent: #2b3c5a;
-  --accent-foreground: #d3e1ff;
-  --destructive: #ff9b95;
+  --secondary: #41506a;
+  --secondary-foreground: #f5f7fb;
+  --muted: #37445a;
+  --muted-foreground: #c6d0de;
+  --accent: #38507c;
+  --accent-foreground: #e6eeff;
+  --destructive: #ffa9a4;
   --destructive-foreground: #2a0b0a;
-  --border: #414d61;
-  --input: #5a687e;
-  --ring: #9bbbff;
-  --ok: #6fe0a6;
-  --warn: #f7c566;
-  --crit: #ff9b95;
-  --info: #9bbbff;
-  --chart-1: #8fb2fa;
-  --chart-2: #63d79b;
-  --chart-3: #f1ba55;
-  --chart-4: #b9a2f2;
-  --chart-5: #ff8a83;
-  --sidebar: #0a0d13;
-  --sidebar-foreground: #f1f4f9;
-  --sidebar-mute: #adb9c9;
-  --sidebar-primary: #9dbcff;
+  --border: #506079;
+  --input: #7185a3;
+  --ring: #a6c3ff;
+  --ok: #7ce8b0;
+  --warn: #fbcf78;
+  --crit: #ffa9a4;
+  --info: #a6c3ff;
+  --chart-1: #a6c3ff;
+  --chart-2: #7ce8b0;
+  --chart-3: #fbcf78;
+  --chart-4: #c8b5fb;
+  --chart-5: #ffa9a4;
+  --sidebar: #0c1426;
+  --sidebar-foreground: #f5f8fd;
+  --sidebar-mute: #c5d1e4;
+  --sidebar-primary: #a9c6ff;
   --sidebar-primary-foreground: #0e1a33;
-  --sidebar-accent: #27364f;
-  --sidebar-accent-foreground: #b3cbff;
-  --sidebar-border: #2c3646;
-  --sidebar-ring: #8fb2fa;
+  --sidebar-accent: #2f63c9;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #33435f;
+  --sidebar-ring: #a9c6ff;
   --grid-line: rgb(255 255 255 / 4%);
-  --shadow-xs: 0 1px 1px rgb(0 0 0 / 22%);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 26%);
-  --shadow-md: 0 8px 20px -6px rgb(0 0 0 / 45%);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-sm: 0 2px 5px rgb(0 0 0 / 34%);
+  --shadow-md: 0 12px 26px -8px rgb(0 0 0 / 55%);
   --shadow-lg: 0 20px 44px -12px rgb(0 0 0 / 55%);
-  --shadow-panel: 0 0 0 1px var(--border);
-  --shadow-hoja: 0 0 0 1px #323e50;
+  --shadow-panel: 0 0 0 1px var(--border), inset 0 1px 0 rgb(255 255 255 / 8%), 0 12px 24px -14px rgb(0 0 0 / 65%);
+  --shadow-hoja: -1px 0 0 #55698c, -12px 0 30px -10px rgb(0 0 0 / 60%);
 }
 
 @layer base {
@@ -397,6 +404,24 @@
   }
 
   /* Fondo del módulo activo: una sola pieza que se desliza de un ítem al otro. */
+  /* El menú es azul noche en los dos modos: adentro, los avisos usan siempre los tonos claros. */
+  .menu-lateral {
+    --background: #161f33;
+    --primary: #a6c3ff;
+    --primary-foreground: #0e1a33;
+    --ok: #6fe3a8;
+    --warn: #fbcf78;
+    --crit: #ffa09a;
+    --muted: #2a3a5a;
+    --muted-foreground: #c5d1e4;
+    --accent: #2a3a5a;
+    --accent-foreground: #ffffff;
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 6%), transparent 38%, rgb(0 0 0 / 16%));
+  }
+  .dark .menu-lateral {
+    background-image: linear-gradient(180deg, rgb(70 120 230 / 9%), transparent 45%, rgb(0 0 0 / 18%));
+  }
+
   .nav-pildora {
     position: absolute;
     left: 0;
@@ -1560,16 +1585,16 @@ html.a11y-texto {
 }
 /* Alto contraste: textos secundarios y bordes más marcados. */
 html.a11y-contraste {
-  --muted-foreground: #333e4d;
-  --sidebar-mute: #333e4d;
-  --border: #a3afbf;
-  --input: #8694a6;
+  --muted-foreground: #1f2937;
+  --sidebar-mute: #e6edf8;
+  --border: #7f91a7;
+  --input: #5b6d84;
 }
 html.a11y-contraste.dark {
-  --muted-foreground: #cfd8e4;
-  --sidebar-mute: #cfd8e4;
-  --border: oklch(1 0 0 / 28%);
-  --input: oklch(1 0 0 / 34%);
+  --muted-foreground: #e3e9f2;
+  --sidebar-mute: #e6edf8;
+  --border: #7c8fae;
+  --input: #9db0cd;
 }
 /* Sin animaciones: lo mismo que "reducir movimiento" del sistema operativo, pero elegido por la persona. */
 html.a11y-quieto *,

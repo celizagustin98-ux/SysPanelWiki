@@ -103,7 +103,7 @@ export function AvisoPedidoSugerido({
   if (!aPedir.length && !criticos.length) return null;
   const unidades = aPedir.reduce((s, f) => s + f.sugerido, 0);
   return (
-    <div className={cn("panel flex flex-wrap items-start gap-3 px-4 py-3", criticos.length ? "border-crit/40 bg-crit/5" : "border-warn/40 bg-warn/6")}>
+    <div className={cn("panel flex flex-wrap items-start gap-3 px-4 py-3", criticos.length ? "border-crit/40 bg-[color-mix(in_oklab,var(--crit)_8%,var(--card))]" : "border-warn/40 bg-[color-mix(in_oklab,var(--warn)_8%,var(--card))]")}>
       <ShoppingCart className={cn("mt-0.5 size-5 shrink-0", criticos.length ? "text-crit" : "text-warn")} />
       <div className="min-w-0 flex-1 space-y-1.5 text-sm">
         <p className="font-semibold">
