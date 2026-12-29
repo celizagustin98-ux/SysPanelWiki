@@ -130,17 +130,17 @@ function nivelDe(
   soloVer: boolean,
 ): Nivel {
   if (!p?.can_view) return { texto: "Sin acceso", clase: "bg-muted text-muted-foreground" };
-  if (soloVer) return { texto: "Ve", clase: "bg-sky-500/12 text-sky-700 dark:text-sky-300" };
+  if (soloVer) return { texto: "Ve", clase: "bg-sky-500/12 text-sky-800 dark:text-sky-300" };
   if (p.can_create && p.can_edit && p.can_delete)
-    return { texto: "Total", clase: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" };
+    return { texto: "Total", clase: "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300" };
   if (p.can_create && p.can_edit)
-    return { texto: "Operativo", clase: "bg-violet-500/12 text-violet-700 dark:text-violet-300" };
+    return { texto: "Operativo", clase: "bg-violet-500/12 text-violet-800 dark:text-violet-300" };
   if (!p.can_create && !p.can_edit && !p.can_delete)
-    return { texto: "Solo lectura", clase: "bg-sky-500/12 text-sky-700 dark:text-sky-300" };
+    return { texto: "Solo lectura", clase: "bg-sky-500/12 text-sky-800 dark:text-sky-300" };
   const extra = [p.can_create && "crea", p.can_edit && "edita", p.can_delete && "elimina"]
     .filter(Boolean)
     .join(", ");
-  return { texto: `Ve, ${extra}`, clase: "bg-amber-500/12 text-amber-700 dark:text-amber-300" };
+  return { texto: `Ve, ${extra}`, clase: "bg-amber-500/12 text-amber-800 dark:text-amber-300" };
 }
 
 export function RolChip({
@@ -475,7 +475,7 @@ export function RolesPermisos() {
                                 return (
                                   <td key={a.key} className="px-2 py-2.5 text-center">
                                     {deshabilitada ? (
-                                      <span className="text-muted-foreground/40">—</span>
+                                      <span className="text-muted-foreground">—</span>
                                     ) : guardando === `${fila.modulo}-${a.key}` ? (
                                       <Loader2 className="mx-auto size-4 animate-spin text-muted-foreground" />
                                     ) : (
@@ -517,7 +517,7 @@ export function RolesPermisos() {
                                     ? {
                                         texto: "Total",
                                         clase:
-                                          "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+                                          "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
                                       }
                                     : nivelDe(fila, SOLO_VER.has(fila.modulo));
                                   return (
@@ -847,7 +847,7 @@ function Miembros({ usuarios }: { usuarios: UsuarioAdmin[] }) {
             </p>
           </div>
           {!u.activo && (
-            <span className="rounded bg-rose-500/12 px-1.5 py-0.5 text-2xs font-medium text-rose-700 dark:text-rose-300">
+            <span className="rounded bg-rose-500/12 px-1.5 py-0.5 text-2xs font-medium text-rose-800 dark:text-rose-300">
               Suspendido
             </span>
           )}
@@ -913,7 +913,7 @@ function MatrizRoles({
                       r.clave === "administrador"
                         ? {
                             texto: "Total",
-                            clase: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+                            clase: "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
                           }
                         : nivelDe(
                             perms.find((p) => p.role === r.clave && p.modulo === m.key),
@@ -942,16 +942,16 @@ function MatrizRoles({
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 bg-muted/15 px-4 py-2 text-2xs text-muted-foreground">
         <span>
-          <b className="text-emerald-600 dark:text-emerald-400">Total</b>: ve, crea, edita y elimina
+          <b className="text-emerald-800 dark:text-emerald-400">Total</b>: ve, crea, edita y elimina
         </span>
         <span>
-          <b className="text-violet-600 dark:text-violet-400">Operativo</b>: ve, crea y edita
+          <b className="text-violet-800 dark:text-violet-400">Operativo</b>: ve, crea y edita
         </span>
         <span>
-          <b className="text-sky-600 dark:text-sky-400">Solo lectura</b>: solo ve
+          <b className="text-sky-800 dark:text-sky-400">Solo lectura</b>: solo ve
         </span>
         <span>
-          <b className="text-amber-600 dark:text-amber-400">Ámbar</b>: combinación a medida
+          <b className="text-amber-800 dark:text-amber-400">Ámbar</b>: combinación a medida
         </span>
       </div>
     </div>

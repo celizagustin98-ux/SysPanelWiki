@@ -1340,7 +1340,7 @@ function InventarioPage() {
             >
               <Icono className="size-3.5" />
               {cat === "todos" ? "Todas" : cat}
-              <span className="num text-2xs opacity-70">{n}</span>
+              <span className="num text-2xs">{n}</span>
             </button>
           );
         })}

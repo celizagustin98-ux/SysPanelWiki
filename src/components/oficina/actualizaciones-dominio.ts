@@ -49,11 +49,11 @@ export type Actualizacion = {
 };
 
 export const CAPAS: { value: string; label: string; chip: string }[] = [
-  { value: "frontend", label: "Frontend", chip: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300" },
-  { value: "backend", label: "Backend", chip: "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300" },
-  { value: "base_datos", label: "Base de datos", chip: "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-  { value: "configuracion", label: "Configuración", chip: "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300" },
-  { value: "infraestructura", label: "Servidor", chip: "border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-300" },
+  { value: "frontend", label: "Frontend", chip: "border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300" },
+  { value: "backend", label: "Backend", chip: "border-violet-500/30 bg-violet-500/10 text-violet-800 dark:text-violet-300" },
+  { value: "base_datos", label: "Base de datos", chip: "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300" },
+  { value: "configuracion", label: "Configuración", chip: "border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-300" },
+  { value: "infraestructura", label: "Servidor", chip: "border-slate-500/30 bg-slate-500/10 text-slate-800 dark:text-slate-300" },
 ];
 export const capa = (v: string) => CAPAS.find((c) => c.value === v) ?? { value: v, label: v, chip: "border-border bg-muted text-muted-foreground" };
 

@@ -452,7 +452,7 @@ function InstructivosPage() {
               </button>
               {breadcrumb.map((b, i) => (
                 <span key={b.id} className="inline-flex shrink-0 items-center gap-1">
-                  <ChevronRight className="size-3.5 text-muted-foreground/60" />
+                  <ChevronRight className="size-3.5 text-muted-foreground" />
                   <button
                     type="button"
                     onClick={() => goFolder(b.id)}
@@ -537,7 +537,7 @@ function InstructivosPage() {
                     etiqueta === t ? "border-primary bg-primary/12 font-medium text-primary" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
                   )}
                 >
-                  #{t} <span className="num opacity-60">{c}</span>
+                  #{t} <span className="num">{c}</span>
                 </button>
               ))}
               {etiqueta && (
@@ -709,7 +709,7 @@ function TreeItem({
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count != null && <span className="num text-2xs opacity-70">{count}</span>}
+      {count != null && <span className="num text-2xs">{count}</span>}
     </button>
   );
 }
@@ -1119,7 +1119,7 @@ function FileCard({
           pdf ? "border-border bg-card shadow-sm" : "border-dashed border-border bg-muted/40",
         )}
       >
-        <FileText className={cn("size-4", pdf ? "text-crit" : "text-muted-foreground/60")} />
+        <FileText className={cn("size-4", pdf ? "text-crit" : "text-muted-foreground")} />
         {pdf && <span className="absolute -bottom-1.5 rounded bg-crit px-1 font-mono text-[7.5px] font-bold text-background">PDF</span>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -1198,7 +1198,7 @@ function FileTable({
               >
                 <td className="px-3 py-2.5">
                   <div className="flex items-start gap-2.5">
-                    <FileText className={cn("mt-0.5 size-4 shrink-0", pdf ? "text-crit" : "text-muted-foreground/60")} />
+                    <FileText className={cn("mt-0.5 size-4 shrink-0", pdf ? "text-crit" : "text-muted-foreground")} />
                     <div className="min-w-0">
                       <p className="font-medium leading-snug">
                         <Resaltar texto={d.title} termino={termino} />
@@ -1770,7 +1770,7 @@ function DocViewer({
                 {doc.descripcion ? (
                   <p className="mt-2 whitespace-pre-line text-2sm leading-relaxed text-muted-foreground">{doc.descripcion}</p>
                 ) : (
-                  <p className="mt-2 text-2sm italic text-muted-foreground/70">Sin descripción.</p>
+                  <p className="mt-2 text-2sm italic text-muted-foreground">Sin descripción.</p>
                 )}
                 {doc.tags?.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">

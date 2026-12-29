@@ -66,7 +66,7 @@ function StatusFrame({
             {secondaryLabel}
           </Link>
         </div>
-        {code ? <p className="mt-5 text-2xs tracking-wide text-muted-foreground/70">{code}</p> : null}
+        {code ? <p className="mt-5 text-2xs tracking-wide text-muted-foreground">{code}</p> : null}
       </div>
     </div>
   );
@@ -149,7 +149,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#0e1218" },
+      { name: "theme-color", content: "#0a0d13" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Nodara" },
       { name: "mobile-web-app-capable", content: "yes" },

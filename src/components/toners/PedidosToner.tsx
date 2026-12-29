@@ -79,27 +79,27 @@ export const ESTADOS_PEDIDO_TONER: Record<string, { label: string; chip: string;
     borrador: { label: "Borrador", chip: "bg-muted text-muted-foreground", barra: "bg-slate-400" },
     enviado: {
       label: "Enviado",
-      chip: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
+      chip: "bg-sky-500/12 text-sky-800 dark:text-sky-300",
       barra: "bg-sky-500",
     },
     confirmado: {
       label: "Confirmado",
-      chip: "bg-violet-500/12 text-violet-700 dark:text-violet-300",
+      chip: "bg-violet-500/12 text-violet-800 dark:text-violet-300",
       barra: "bg-violet-500",
     },
     parcial: {
       label: "Recibido parcial",
-      chip: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+      chip: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
       barra: "bg-amber-500",
     },
     recibido: {
       label: "Recibido",
-      chip: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+      chip: "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
       barra: "bg-emerald-500",
     },
     cancelado: {
       label: "Cancelado",
-      chip: "bg-zinc-500/10 text-zinc-500 line-through",
+      chip: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 line-through",
       barra: "bg-zinc-400",
     },
   };
@@ -316,7 +316,7 @@ export function PedidosToner({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {l} <span className="num opacity-70">{cuenta(k)}</span>
+              {l} <span className="num">{cuenta(k)}</span>
             </button>
           ))}
         </div>
@@ -343,7 +343,7 @@ export function PedidosToner({
 
       {visibles.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/70 py-12 text-center">
-          <ClipboardList className="mx-auto mb-2 size-8 text-muted-foreground/50" />
+          <ClipboardList className="mx-auto mb-2 size-8 text-muted-foreground" />
           <p className="text-sm font-medium">
             {pedidos.length ? "No hay pedidos con ese filtro" : "Todavía no hay pedidos"}
           </p>
@@ -889,7 +889,7 @@ function DetallePedidoToner({
                     <span
                       className={cn(
                         "absolute -left-[31px] grid size-5 place-items-center rounded-full bg-card ring-2 ring-border",
-                        e.tipo === "recibido" && "text-emerald-600 ring-emerald-500/40",
+                        e.tipo === "recibido" && "text-emerald-800 dark:text-emerald-300 ring-emerald-500/40",
                         e.tipo === "cancelado" && "text-crit",
                       )}
                     >

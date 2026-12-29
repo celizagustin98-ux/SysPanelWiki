@@ -199,7 +199,7 @@ export function Notificaciones({ className }: { className?: string }) {
                             {!n.leida && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
                           </span>
                           {n.cuerpo && <span className="line-clamp-2 text-xs text-muted-foreground">{n.cuerpo}</span>}
-                          <span className="mt-0.5 block text-2xs text-muted-foreground/80">
+                          <span className="mt-0.5 block text-2xs text-muted-foreground">
                             {hace(n.created_at)}
                             {n.actor_nombre ? ` · ${n.actor_nombre}` : ""}
                           </span>

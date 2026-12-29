@@ -135,7 +135,7 @@ function ListaAuditorias() {
         </div>
       ) : data.length === 0 ? (
         <div className="panel flex flex-col items-center gap-3 px-6 py-14 text-center">
-          <ClipboardList className="size-10 text-muted-foreground/60" />
+          <ClipboardList className="size-10 text-muted-foreground" />
           <p className="font-medium">Todavía no hay auditorías</p>
           <p className="max-w-md text-sm text-muted-foreground">
             Elegí un sector, recorrelo con el celular escaneando cada etiqueta y al final descargá el informe en PDF.

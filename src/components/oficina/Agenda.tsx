@@ -192,7 +192,7 @@ function SeccionBoton({
       <span
         className={cn(
           "grid size-10 shrink-0 place-items-center rounded-lg",
-          tono === "amber" ? "bg-amber-500/12 text-amber-600 dark:text-amber-300" : "bg-sky-500/12 text-sky-600 dark:text-sky-300",
+          tono === "amber" ? "bg-amber-500/12 text-amber-800 dark:text-amber-300" : "bg-sky-500/12 text-sky-800 dark:text-sky-300",
         )}
       >
         <Icono className="size-5" />
@@ -297,7 +297,7 @@ function Proveedores({ lista, cargando }: { lista: Contacto[]; cargando: boolean
           {visibles.map((c) => (
             <article key={c.id} className="panel flex flex-col gap-2.5 p-4">
               <header className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-300">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-500/12 text-amber-800 dark:text-amber-300">
                   <Truck className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -845,7 +845,7 @@ function InterruptorEstado({ c, canWrite, onCambiar }: { c: Contacto; canWrite: 
         title={canWrite ? (activo ? "Pasar a Correos inactivos" : "Volver a Activos") : undefined}
         className={cn(
           "inline-flex items-center gap-2 whitespace-nowrap rounded-full py-0.5 pl-0.5 pr-2.5 text-2xs font-medium transition-colors disabled:cursor-default",
-          activo ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground",
+          activo ? "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground",
         )}
       >
         <span className={cn("relative h-4 w-7 rounded-full transition-colors", activo ? "bg-emerald-500" : "bg-muted-foreground/40")}>
@@ -1059,7 +1059,7 @@ function HistorialCambios({
 }
 
 function ValorCambio({ h, lado, claves }: { h: CambioContacto; lado: "antes" | "despues"; claves: ReturnType<typeof useSecretos> }) {
-  const estilo = lado === "antes" ? "bg-rose-500/10 text-rose-700 line-through decoration-rose-500/40 dark:text-rose-300" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+  const estilo = lado === "antes" ? "bg-rose-500/10 text-rose-800 line-through decoration-rose-500/40 dark:text-rose-300" : "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300";
   if (h.cifrado) {
     const tiene = lado === "antes" ? h.tiene_antes : h.tiene_despues;
     if (!tiene) return <span className="text-xs italic text-muted-foreground">sin clave</span>;
@@ -1140,7 +1140,7 @@ function Favorito({ c, canWrite, onCambio }: { c: Contacto; canWrite: boolean; o
       type="button"
       onClick={() => canWrite && void alternar()}
       disabled={!canWrite}
-      className={cn("grid size-7 place-items-center rounded-md transition-colors", c.favorito ? "text-amber-500" : "text-muted-foreground/40 hover:text-amber-500")}
+      className={cn("grid size-7 place-items-center rounded-md transition-colors", c.favorito ? "text-amber-500" : "text-muted-foreground hover:text-amber-500")}
       aria-label={c.favorito ? "Quitar de favoritos" : "Marcar favorito"}
       title={c.favorito ? "Favorito (queda arriba)" : "Marcar favorito"}
     >

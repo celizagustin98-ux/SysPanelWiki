@@ -561,7 +561,7 @@ function ItemForm({ item, autor, onDone, onCancel }: { item: Item | null; autor:
             aria-pressed={f.urgente}
             className={cn(
               "flex h-9 w-full items-center justify-center gap-2 rounded-md border text-sm font-medium transition-colors",
-              f.urgente ? "border-rose-500/50 bg-rose-500/12 text-rose-600 dark:text-rose-300" : "border-border text-muted-foreground hover:text-foreground",
+              f.urgente ? "border-rose-500/50 bg-rose-500/12 text-rose-800 dark:text-rose-300" : "border-border text-muted-foreground hover:text-foreground",
             )}
           >
             <Flame className="size-4" /> {f.urgente ? "Urgente" : "Marcar urgente"}

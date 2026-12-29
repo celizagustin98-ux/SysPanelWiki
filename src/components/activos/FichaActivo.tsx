@@ -263,10 +263,10 @@ export function FichaActivo({
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
           <TabsTrigger value="historial">Historial</TabsTrigger>
           <TabsTrigger value="tickets">
-            Tickets{(tickets.data?.length ?? 0) > 0 && <span className="num ml-1 text-2xs opacity-70">{tickets.data?.length}</span>}
+            Tickets{(tickets.data?.length ?? 0) > 0 && <span className="num ml-1 text-2xs">{tickets.data?.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="reparaciones">
-            Reparac.{(reparaciones.data?.length ?? 0) > 0 && <span className="num ml-1 text-2xs opacity-70">{reparaciones.data?.length}</span>}
+            Reparac.{(reparaciones.data?.length ?? 0) > 0 && <span className="num ml-1 text-2xs">{reparaciones.data?.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="asignaciones">Asignac.</TabsTrigger>
           <TabsTrigger value="archivos">Archivos</TabsTrigger>
@@ -395,7 +395,7 @@ export function FichaActivo({
               {(a.notas || a.notas_devolucion) && (
                 <p className="mt-1 text-xs text-muted-foreground">{[a.notas, a.notas_devolucion && `Devolución: ${a.notas_devolucion}`].filter(Boolean).join(" · ")}</p>
               )}
-              {a.actor_nombre && <p className="mt-1 text-2xs text-muted-foreground/80">Registrado por {a.actor_nombre}</p>}
+              {a.actor_nombre && <p className="mt-1 text-2xs text-muted-foreground">Registrado por {a.actor_nombre}</p>}
             </div>
           ))}
         </TabsContent>
@@ -487,7 +487,7 @@ function Dato({ label, value, mono, copy, wide }: { label: string; value?: strin
   return (
     <div className={cn("min-w-0", wide && "col-span-2")}>
       <dt className="text-2xs text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-0.5 flex items-center gap-1 font-medium", mono && "num", vacio && "font-normal text-muted-foreground/60")}>
+      <dd className={cn("mt-0.5 flex items-center gap-1 font-medium", mono && "num", vacio && "font-normal text-muted-foreground")}>
         <span className="truncate">{vacio ? "—" : value}</span>
         {copy && !vacio && (
           <button
@@ -593,7 +593,7 @@ function Timeline({ item, controles, reparaciones, asignaciones }: { item: Activ
           </span>
           <p className="text-2sm font-medium">{e.titulo}</p>
           {e.detalle && <p className="text-xs text-muted-foreground">{e.detalle}</p>}
-          <p className="num mt-0.5 text-2xs text-muted-foreground/80">
+          <p className="num mt-0.5 text-2xs text-muted-foreground">
             {fechaHora(e.fecha)}
             {e.quien ? ` · ${e.quien}` : ""}
           </p>

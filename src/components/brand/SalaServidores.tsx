@@ -21,8 +21,8 @@ type Paquete = { ruta: Punto[]; largo: number; t0: number; ms: number; color: st
 const CABLES = ["#4f8dff", "#ffc24a", "#3fd39a", "#c58bff"];
 const LUZ: Record<Tono, string> = { ok: "#4be3a0", info: "#6fb0ff", warn: "#ffbf4d" };
 const PIEL = {
-  noche: { marco: "#070d1d", hueco: "#0a1226", placa: "#17213d", placa2: "#1d2a4b", linea: "#2c3c66", detalle: "#0b1328", texto: "#7f95c4" },
-  dia: { marco: "#263a5a", hueco: "#2c4367", placa: "#3e5a86", placa2: "#486797", linea: "#6886b4", detalle: "#263b5c", texto: "#c3d5f0" },
+  noche: { marco: "#060a17", hueco: "#0b1229", placa: "#273561", placa2: "#304175", linea: "#4a609c", detalle: "#0a1126", texto: "#b4c5ec" },
+  dia: { marco: "#1b2b46", hueco: "#22365a", placa: "#3f5c8b", placa2: "#4b6ba0", linea: "#7895c4", detalle: "#1c2d4a", texto: "#dbe7fa" },
 };
 
 /** Serie fija: la misma sala en cada visita. */
@@ -228,10 +228,14 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
     const golpe: number[] = [];
     let proximo = 0;
     let vio = -9999;
+    let reloj: { x: number; y: number; w: number; h: number } | null = null;
     let tarjeta: { x: number; y: number; abajo: boolean } | null = null;
 
     // Entrada de los cables a la tarjeta: por el costado si hay lugar, por abajo en pantallas angostas.
     const buscarTarjeta = () => {
+      const rj = document.getElementById("reloj-ingreso")?.getBoundingClientRect();
+      const base = c.getBoundingClientRect();
+      reloj = rj ? { x: rj.left - base.left, y: rj.top - base.top, w: rj.width, h: rj.height } : null;
       const el = document.getElementById("tarjeta-ingreso");
       if (!el) return (tarjeta = null);
       const b = el.getBoundingClientRect();
@@ -289,13 +293,20 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
       mouse.y = e.clientY - b.top;
     };
 
-    const dibujar = (reloj: number) => {
-      const ms = calma ? 4000 : reloj;
+    /** Detrás del reloj la red y las estrellas casi no se ven, y aparecen de a poco al alejarse. */
+    const claro = (x: number, y: number) => {
+      if (!reloj) return 1;
+      const d = Math.hypot(x - Math.max(reloj.x, Math.min(x, reloj.x + reloj.w)), y - Math.max(reloj.y, Math.min(y, reloj.y + reloj.h)));
+      return 0.12 + 0.88 * Math.min(1, d / 70);
+    };
+
+    const dibujar = (ahora: number) => {
+      const ms = calma ? 4000 : ahora;
       const { w, h, k, techo } = plano;
       const { sombra: n, estado } = vivo.current;
-      if (reloj - vio > 400) {
+      if (ahora - vio > 400) {
         buscarTarjeta();
-        vio = reloj;
+        vio = ahora;
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
@@ -304,7 +315,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
       if (n > 0.3) {
         g.fillStyle = "#fff";
         for (const p of estrellas) {
-          g.globalAlpha = (n - 0.3) * (0.45 + 0.35 * Math.sin((ms / 1000) * p.v + p.f));
+          g.globalAlpha = claro(p.x * w, p.y * h) * (n - 0.3) * (0.45 + 0.35 * Math.sin((ms / 1000) * p.v + p.f));
           g.beginPath();
           g.arc(p.x * w, p.y * h, p.t, 0, 6.3);
           g.fill();
@@ -315,13 +326,13 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
       const tinta = n > 0.5 ? "#a9c6ff" : "#2f62b8";
       const cuantos = w < 640 ? 22 : 54;
       const alcance = w < 640 ? 95 : Math.min(200, w * 0.125);
-      ondas.current = ondas.current.filter((o) => reloj - o.t0 < 1500);
+      ondas.current = ondas.current.filter((o) => ahora - o.t0 < 1500);
       const pts = nodos.slice(0, cuantos).map((p) => {
         const x = p.x * w + Math.sin(ms / 5200 + p.f) * 12;
         const y = p.y * h + Math.cos(ms / 6100 + p.f * 2) * 10;
         let luz = Math.max(0, 1 - Math.hypot(x - mouse.x, y - mouse.y) / 210);
-        for (const o of ondas.current) luz = Math.max(luz, 1 - Math.abs(Math.hypot(x - o.x, y - o.y) - (reloj - o.t0) * 0.55) / 70);
-        return { x, y, t: p.t, luz };
+        for (const o of ondas.current) luz = Math.max(luz, 1 - Math.abs(Math.hypot(x - o.x, y - o.y) - (ahora - o.t0) * 0.55) / 70);
+        return { x, y, t: p.t, luz, ve: claro(x, y) };
       });
       g.lineWidth = 1;
       g.strokeStyle = tinta;
@@ -331,7 +342,9 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
           const b = pts[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d > alcance) continue;
-          g.globalAlpha = (1 - d / alcance) * (0.3 + 0.6 * Math.max(a.luz, b.luz));
+          // El enlace vale lo que su tramo más tapado: así ninguno cruza los números.
+          const ve = Math.min(a.ve, b.ve, claro((a.x + b.x) / 2, (a.y + b.y) / 2), claro(a.x * 0.75 + b.x * 0.25, a.y * 0.75 + b.y * 0.25), claro(a.x * 0.25 + b.x * 0.75, a.y * 0.25 + b.y * 0.75));
+          g.globalAlpha = ve * (1 - d / alcance) * (0.3 + 0.6 * Math.max(a.luz, b.luz));
           g.beginPath();
           g.moveTo(a.x, a.y);
           g.lineTo(b.x, b.y);
@@ -339,7 +352,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
           // Un dato que va y viene por algunos enlaces
           if ((i * 7 + j) % 5 === 0) {
             const t = (ms / 2600 + ((i * 13 + j * 5) % 10) / 10) % 1;
-            g.globalAlpha = Math.sin(t * Math.PI) * 0.9;
+            g.globalAlpha = ve * Math.sin(t * Math.PI) * 0.9;
             g.fillStyle = tinta;
             g.beginPath();
             g.arc(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1.5, 0, 6.3);
@@ -348,13 +361,13 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
         }
       g.fillStyle = tinta;
       for (const p of pts) {
-        g.globalAlpha = 0.55 + 0.45 * p.luz;
+        g.globalAlpha = p.ve * (0.55 + 0.45 * p.luz);
         g.beginPath();
         g.arc(p.x, p.y, p.t + p.luz * 1.8, 0, 6.3);
         g.fill();
       }
       for (const o of ondas.current) {
-        const e = reloj - o.t0;
+        const e = ahora - o.t0;
         g.globalAlpha = 0.6 * (1 - e / 1500);
         g.lineWidth = 1.5;
         g.beginPath();
@@ -390,7 +403,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
       }
 
       // Tono general según lo que esté pasando
-      const pasado = reloj - cambio.current;
+      const pasado = ahora - cambio.current;
       const cx = tarjeta?.x ?? w / 2;
       const tonoDe = (rack: number): string | null => {
         if (estado === "error") return "#ff5d5d";
@@ -401,7 +414,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
       for (const l of plano.leds) {
         const forzado = tonoDe(l.rack);
         const cercania = Math.max(0, 1 - Math.hypot(l.x - mouse.x, l.y - mouse.y) / 90);
-        const toque = Math.max(0, 1 - (reloj - (golpe[l.rack] ?? -9999)) / 520);
+        const toque = Math.max(0, 1 - (ahora - (golpe[l.rack] ?? -9999)) / 520);
         const late = Math.sin((ms / 1000) * l.v + l.f) + Math.sin((ms / 1000) * l.v * 2.7 + l.f * 3);
         let a = late > -0.35 ? 0.95 : 0.22;
         if (estado === "error") a = 0.45 + 0.55 * Math.abs(Math.sin(pasado / 130));
@@ -458,16 +471,16 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
 
       // Paquetes en viaje
       const cada = estado === "verificando" ? 70 : estado === "caido" ? 1e9 : 420;
-      if (reloj > proximo) {
+      if (ahora > proximo) {
         if (proximo) lanzar(estado === "verificando" || Math.random() < 0.25, estado === "verificando" ? Math.random() < 0.5 : Math.random() < 0.5);
-        proximo = reloj + cada;
+        proximo = ahora + cada;
       }
       g.lineCap = "round";
       for (let i = paquetes.length - 1; i >= 0; i--) {
         const p = paquetes[i];
-        const t = (reloj - p.t0) / p.ms;
+        const t = (ahora - p.t0) / p.ms;
         if (t >= 1) {
-          if (p.rack !== null) golpe[p.rack] = reloj;
+          if (p.rack !== null) golpe[p.rack] = ahora;
           paquetes.splice(i, 1);
           continue;
         }
