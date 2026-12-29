@@ -161,9 +161,11 @@ function AuthPage() {
       <EscenaHora hora={hora} pulso={pulso} estado={intento === "normal" && caido ? "caido" : intento} onArrastrar={escena.arrastrar} onSoltar={escena.soltar} />
 
       <header className="pointer-events-none relative flex [&>*]:pointer-events-auto items-center justify-between gap-3 px-5 py-3 sm:px-8 sm:py-4">
-        <BrandLockup tone="default" />
+        <div id="marca-ingreso" className="[--muted-foreground:var(--foreground)]">
+          <BrandLockup tone="default" />
+        </div>
         <span
-          className="inline-flex h-8 items-center gap-2 rounded-full bg-card/85 px-3 text-xs text-foreground"
+          className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/95 px-3 text-xs text-foreground"
           title={health.data?.version ?? undefined}
         >
           <span className="led" data-tone={health.data ? (online ? "ok" : "crit") : health.isError ? "crit" : undefined} data-pulse={online} />
@@ -181,7 +183,7 @@ function AuthPage() {
 
         <div
           id="tarjeta-ingreso"
-          className="tarjeta-luz entra pointer-events-auto mx-auto w-full max-w-md rounded-3xl bg-card/92 p-5 shadow-[0_30px_80px_-30px_rgb(5_10_30/60%)] sm:p-7 lg:justify-self-end lg:[@media(max-height:760px)]:-mb-24"
+          className="tarjeta-luz entra pointer-events-auto mx-auto w-full max-w-md rounded-3xl border border-border bg-card/96 p-5 shadow-[0_30px_80px_-30px_rgb(5_10_30/60%)] sm:p-7 lg:justify-self-end lg:[@media(max-height:760px)]:-mb-24"
           style={{ "--i": 3 } as CSSProperties}
           onPointerMove={seguirLuz}
           onKeyDown={(e) => e.key.length === 1 && setPulso((p) => p + 1)}
@@ -224,7 +226,10 @@ function Reloj({ now, mirando }: { now: Date | null; mirando: number | null }) {
   const dos = (n: number) => String(n).padStart(2, "0");
   return (
     <section className="mx-auto w-fit text-center lg:mx-0 lg:text-left" suppressHydrationWarning>
-      <p className="entra text-xl font-semibold tracking-tight sm:text-2xl">{now ? <Descifrado texto={saludo} /> : "\u00a0"}</p>
+      <p className="entra text-xl font-semibold tracking-tight sm:text-2xl">
+        <span id="saludo-ingreso">{now ? <Descifrado texto={saludo} /> : "\u00a0"}</span>
+      </p>
+      <div id="reloj-ingreso">
       <p
         className={cn("entra my-1 flex justify-center text-[clamp(5.25rem,25vw,9rem)] font-bold leading-[1.06] tracking-[-0.055em] transition-opacity duration-500 lg:justify-start lg:text-[clamp(8rem,min(18.5vw,36vh),19rem)]", !now && "opacity-0")}
         style={{ "--i": 1 } as CSSProperties}
@@ -249,6 +254,7 @@ function Reloj({ now, mirando }: { now: Date | null; mirando: number | null }) {
           </span>
           {now && mirando === null && <Odometro className="num" valor={dos(s)} />}
         </p>
+      </div>
       </div>
     </section>
   );

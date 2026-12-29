@@ -58,32 +58,32 @@ export function useRoles() {
 export const COLORES_ROL: Record<string, { punto: string; chip: string; label: string }> = {
   rose: {
     punto: "bg-rose-500",
-    chip: "bg-rose-500/12 text-rose-600 dark:text-rose-300 ring-rose-500/25",
+    chip: "bg-rose-500/12 text-rose-800 dark:text-rose-300 ring-rose-500/25",
     label: "Rojo",
   },
   amber: {
     punto: "bg-amber-500",
-    chip: "bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-amber-500/25",
+    chip: "bg-amber-500/12 text-amber-800 dark:text-amber-300 ring-amber-500/25",
     label: "Ámbar",
   },
   emerald: {
     punto: "bg-emerald-500",
-    chip: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-emerald-500/25",
+    chip: "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 ring-emerald-500/25",
     label: "Verde",
   },
   sky: {
     punto: "bg-sky-500",
-    chip: "bg-sky-500/12 text-sky-700 dark:text-sky-300 ring-sky-500/25",
+    chip: "bg-sky-500/12 text-sky-800 dark:text-sky-300 ring-sky-500/25",
     label: "Celeste",
   },
   violet: {
     punto: "bg-violet-500",
-    chip: "bg-violet-500/12 text-violet-700 dark:text-violet-300 ring-violet-500/25",
+    chip: "bg-violet-500/12 text-violet-800 dark:text-violet-300 ring-violet-500/25",
     label: "Violeta",
   },
   slate: {
     punto: "bg-slate-400",
-    chip: "bg-slate-500/12 text-slate-700 dark:text-slate-300 ring-slate-500/25",
+    chip: "bg-slate-500/12 text-slate-800 dark:text-slate-300 ring-slate-500/25",
     label: "Gris",
   },
 };

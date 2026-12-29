@@ -369,7 +369,7 @@ function Atajo({
       <span
         className={cn(
           "grid size-10 shrink-0 place-items-center rounded-lg",
-          alerta ? "bg-amber-500/12 text-amber-600" : "bg-primary/10 text-primary",
+          alerta ? "bg-amber-500/12 text-amber-800 dark:text-amber-300" : "bg-primary/10 text-primary",
         )}
       >
         <Icono className="size-5" />

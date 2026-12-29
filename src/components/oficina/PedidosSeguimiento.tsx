@@ -96,37 +96,37 @@ export const ESTADOS_PEDIDO: { value: string; label: string; chip: string; barra
   {
     value: "enviado",
     label: "Enviado",
-    chip: "bg-slate-500/12 text-slate-600 ring-slate-500/30 dark:text-slate-300",
+    chip: "bg-slate-500/12 text-slate-800 ring-slate-500/30 dark:text-slate-300",
     barra: "bg-slate-500",
   },
   {
     value: "aprobado",
     label: "Aprobado",
-    chip: "bg-violet-500/12 text-violet-600 ring-violet-500/30 dark:text-violet-300",
+    chip: "bg-violet-500/12 text-violet-800 ring-violet-500/30 dark:text-violet-300",
     barra: "bg-violet-500",
   },
   {
     value: "en_compra",
     label: "Compra parcial",
-    chip: "bg-amber-500/15 text-amber-700 ring-amber-500/35 dark:text-amber-300",
+    chip: "bg-amber-500/15 text-amber-800 ring-amber-500/35 dark:text-amber-300",
     barra: "bg-amber-500",
   },
   {
     value: "comprado",
     label: "Comprado",
-    chip: "bg-sky-500/12 text-sky-700 ring-sky-500/30 dark:text-sky-300",
+    chip: "bg-sky-500/12 text-sky-800 ring-sky-500/30 dark:text-sky-300",
     barra: "bg-sky-500",
   },
   {
     value: "recibido",
     label: "Recibido",
-    chip: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300",
+    chip: "bg-emerald-500/12 text-emerald-800 ring-emerald-500/30 dark:text-emerald-300",
     barra: "bg-emerald-500",
   },
   {
     value: "rechazado",
     label: "Rechazado",
-    chip: "bg-rose-500/12 text-rose-600 ring-rose-500/30 dark:text-rose-300",
+    chip: "bg-rose-500/12 text-rose-800 ring-rose-500/30 dark:text-rose-300",
     barra: "bg-rose-500",
   },
 ];
@@ -139,27 +139,27 @@ type EstadoItem = "pendiente" | "parcial" | "comprado" | "recibido" | "cancelado
 const ESTADO_ITEM: Record<EstadoItem, { label: string; chip: string; barra: string }> = {
   pendiente: {
     label: "Pendiente",
-    chip: "bg-rose-500/12 text-rose-600 ring-rose-500/30 dark:text-rose-300",
+    chip: "bg-rose-500/12 text-rose-800 ring-rose-500/30 dark:text-rose-300",
     barra: "bg-rose-500",
   },
   parcial: {
     label: "Parcial",
-    chip: "bg-amber-500/15 text-amber-700 ring-amber-500/35 dark:text-amber-300",
+    chip: "bg-amber-500/15 text-amber-800 ring-amber-500/35 dark:text-amber-300",
     barra: "bg-amber-500",
   },
   comprado: {
     label: "Comprado",
-    chip: "bg-sky-500/12 text-sky-700 ring-sky-500/30 dark:text-sky-300",
+    chip: "bg-sky-500/12 text-sky-800 ring-sky-500/30 dark:text-sky-300",
     barra: "bg-sky-500",
   },
   recibido: {
     label: "Recibido",
-    chip: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300",
+    chip: "bg-emerald-500/12 text-emerald-800 ring-emerald-500/30 dark:text-emerald-300",
     barra: "bg-emerald-500",
   },
   cancelado: {
     label: "Cancelado",
-    chip: "bg-zinc-500/10 text-zinc-500 ring-zinc-500/25",
+    chip: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 ring-zinc-500/25",
     barra: "bg-zinc-400",
   },
 };
@@ -518,7 +518,7 @@ export function PedidosHistorico() {
                 : "border-border text-muted-foreground hover:text-foreground",
             )}
           >
-            {f.label} <span className="num ml-1 opacity-70">{f.n}</span>
+            {f.label} <span className="num ml-1">{f.n}</span>
           </button>
         ))}
       </div>
@@ -755,7 +755,7 @@ function PedidoDetalle({
           </DialogHeader>
 
           {rechazado ? (
-            <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/8 px-3 py-2 text-sm text-rose-600 dark:text-rose-300">
+            <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/8 px-3 py-2 text-sm text-rose-800 dark:text-rose-300">
               Pedido rechazado. Volvelo a «Enviado» si hay que retomarlo.
             </p>
           ) : (
@@ -783,7 +783,7 @@ function PedidoDetalle({
                           ? "font-semibold text-foreground"
                           : pasado
                             ? "text-muted-foreground"
-                            : "text-muted-foreground/70",
+                            : "text-muted-foreground",
                       )}
                     >
                       {pasado && <CheckCircle2 className="size-3 shrink-0" />}
@@ -926,7 +926,7 @@ function PedidoDetalle({
                         >
                           {i.descripcion}
                           {i.prioridad === "urgente" && (
-                            <Chip className="bg-rose-500/12 text-rose-600 ring-rose-500/30">
+                            <Chip className="bg-rose-500/12 text-rose-800 ring-rose-500/30 dark:text-rose-300">
                               Urgente
                             </Chip>
                           )}
@@ -1465,7 +1465,7 @@ export function PendientesCompra() {
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {i.descripcion}
                     {i.prioridad === "urgente" && (
-                      <Chip className="bg-rose-500/12 text-rose-600 ring-rose-500/30">Urgente</Chip>
+                      <Chip className="bg-rose-500/12 text-rose-800 ring-rose-500/30 dark:text-rose-300">Urgente</Chip>
                     )}
                     <Chip className={ESTADO_ITEM[e].chip}>{ESTADO_ITEM[e].label}</Chip>
                   </p>

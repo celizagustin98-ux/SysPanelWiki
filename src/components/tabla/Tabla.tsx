@@ -114,7 +114,7 @@ export function FiltroChips({
           )}
         >
           {o.label}
-          {o.n != null && <span className="num ml-1.5 opacity-70">{o.n}</span>}
+          {o.n != null && <span className="num ml-1.5">{o.n}</span>}
         </button>
       ))}
     </div>

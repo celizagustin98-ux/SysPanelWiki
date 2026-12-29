@@ -147,11 +147,11 @@ function generarClave() {
 
 function EstadoUsuario({ u }: { u: Pick<UsuarioAdmin, "activo"> }) {
   return u.activo ? (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/12 px-2 py-0.5 text-2xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25 dark:text-emerald-300">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/12 px-2 py-0.5 text-2xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-500/25 dark:text-emerald-300">
       <span className="size-1.5 rounded-full bg-emerald-500" /> Activo
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-500/12 px-2 py-0.5 text-2xs font-medium text-rose-700 ring-1 ring-inset ring-rose-500/25 dark:text-rose-300">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-500/12 px-2 py-0.5 text-2xs font-medium text-rose-800 ring-1 ring-inset ring-rose-500/25 dark:text-rose-300">
       <Ban className="size-3" /> Suspendido
     </span>
   );
@@ -591,7 +591,7 @@ export function UsuariosAdmin() {
                           className={cn(
                             "text-xs",
                             u.activo && inactivo(u)
-                              ? "text-amber-600 dark:text-amber-400"
+                              ? "text-amber-800 dark:text-amber-400"
                               : "text-muted-foreground",
                           )}
                         >
@@ -599,7 +599,7 @@ export function UsuariosAdmin() {
                         </span>
                         {u.sesiones > 0 && (
                           <span
-                            className="ml-1.5 inline-flex items-center gap-1 text-2xs text-emerald-600 dark:text-emerald-400"
+                            className="ml-1.5 inline-flex items-center gap-1 text-2xs text-emerald-800 dark:text-emerald-400"
                             title={`${u.sesiones} sesión(es) abierta(s)`}
                           >
                             <span className="size-1.5 rounded-full bg-emerald-500" /> {u.sesiones}
@@ -823,9 +823,9 @@ function ResumenPermisos({ rol }: { rol: string }) {
               className={cn(
                 "font-medium",
                 n === "Total"
-                  ? "text-emerald-600 dark:text-emerald-400"
+                  ? "text-emerald-800 dark:text-emerald-400"
                   : n === "Edita"
-                    ? "text-sky-600 dark:text-sky-400"
+                    ? "text-sky-800 dark:text-sky-400"
                     : "text-muted-foreground",
               )}
             >
@@ -903,7 +903,7 @@ function Requisito({ ok, children }: { ok: boolean; children: ReactNode }) {
     <span
       className={cn(
         "inline-flex items-center gap-1",
-        ok ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
+        ok ? "text-emerald-800 dark:text-emerald-400" : "text-muted-foreground",
       )}
     >
       {ok ? (
@@ -1208,7 +1208,7 @@ function UsuarioDetalle({
           </dl>
           {!u.activo && (
             <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/8 px-3 py-2 text-xs">
-              <p className="font-medium text-rose-700 dark:text-rose-300">
+              <p className="font-medium text-rose-800 dark:text-rose-300">
                 Cuenta suspendida el {fechaHora(u.suspendido_at)}
               </p>
               {u.suspendido_motivo && (

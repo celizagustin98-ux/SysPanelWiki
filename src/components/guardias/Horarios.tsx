@@ -153,7 +153,7 @@ export function HorarioSemanal({ operarios, canWrite }: { operarios: Operario[];
                               )}
                             </span>
                           ) : (
-                            <span className="text-muted-foreground/60">{dias.length ? "Franco" : "—"}</span>
+                            <span className="text-muted-foreground">{dias.length ? "Franco" : "—"}</span>
                           )}
                         </td>
                       );

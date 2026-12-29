@@ -564,7 +564,7 @@ export function GuardiasPage() {
                 )}
               >
                 {o.code}{" "}
-                <span className="font-normal opacity-90">
+                <span className="font-normal">
                   {asText(o.nombre).split(" ").pop()}
                 </span>
               </span>

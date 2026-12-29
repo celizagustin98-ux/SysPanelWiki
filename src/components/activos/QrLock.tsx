@@ -168,7 +168,7 @@ export function QrLock({ codigo, onOk }: { codigo?: string; onOk: () => void }) 
             No soy {profile?.full_name?.split(" ")[0] ?? "yo"} · cerrar sesión
           </button>
         </div>
-        <p className="mt-3 text-2xs text-muted-foreground/80">
+        <p className="mt-3 text-2xs text-muted-foreground">
           {ajustes.pedirClave === "turno"
             ? "No se vuelve a pedir por 8 horas en este dispositivo."
             : "No se vuelve a pedir durante 10 minutos."}
