@@ -278,7 +278,7 @@ export function AppShell() {
         <div className={cn("group/menu relative hidden h-[var(--av)] shrink-0 md:block", superpuesto && "z-50 w-[68px]")}>
           <aside
             className={cn(
-              "flex h-[var(--av)] flex-col overflow-hidden whitespace-nowrap bg-sidebar text-sidebar-foreground transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+              "menu-lateral flex h-[var(--av)] flex-col overflow-hidden whitespace-nowrap bg-sidebar text-sidebar-foreground transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
               mini ? "w-[68px]" : "w-[248px]",
               superpuesto && "absolute inset-y-0 left-0",
               superpuesto && !mini && "shadow-2xl",
@@ -317,7 +317,7 @@ export function AppShell() {
                             "ops-nav-item",
                             active
                               ? "font-semibold text-sidebar-accent-foreground"
-                              : "text-sidebar-mute hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground",
+                              : "text-sidebar-mute hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground",
                             mini && "relative justify-center px-0",
                           )}
                         >
@@ -336,7 +336,7 @@ export function AppShell() {
 
             <div className={cn("shrink-0 p-2.5", mini && "px-2")}>
               <div
-                className={cn("flex items-center gap-2.5 rounded-xl bg-sidebar-foreground/[0.04] p-2", mini && "flex-col bg-transparent p-0")}
+                className={cn("flex items-center gap-2.5 rounded-xl bg-sidebar-foreground/10 p-2 ring-1 ring-sidebar-foreground/10", mini && "flex-col bg-transparent p-0 ring-0")}
                 title={online ? `En línea${status.data?.version ? ` · ${status.data.version}` : ""}` : "Sin conexión con el servidor"}
               >
                 <MenuCuenta lado={mini ? "right" : "top"} alinear="start">
@@ -392,7 +392,7 @@ export function AppShell() {
           ref={contenidoRef}
           id="contenido"
           onScroll={(e) => setBajado(e.currentTarget.scrollTop > 72)}
-          className="flex h-[var(--av)] min-w-0 max-w-full flex-1 flex-col overflow-y-auto overflow-x-clip bg-background md:my-2.5 md:mr-2.5 md:h-[calc(var(--av)-1.25rem)] md:rounded-[1.375rem] md:shadow-[var(--shadow-hoja)]"
+          className="flex h-[var(--av)] min-w-0 max-w-full flex-1 flex-col overflow-y-auto overflow-x-clip bg-background md:rounded-l-[1.375rem] md:shadow-[var(--shadow-hoja)]"
         >
           {/* Para teclado y lectores de pantalla: saltea el menú y va directo al contenido. */}
           <a
@@ -430,9 +430,9 @@ export function AppShell() {
           </header>
 
           {/* Encabezado móvil */}
-          <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-md md:hidden">
+          <header className="sticky top-0 z-30 menu-lateral bg-sidebar text-sidebar-foreground shadow-md md:hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-              <BrandLockup tone="default" subtitle={current?.label} />
+              <BrandLockup subtitle={current?.label} />
               <div className="flex shrink-0 items-center gap-0.5">
                 <BotonTema />
                 <Button size="icon" variant="ghost" className="size-9" onClick={() => setEscaner(true)} aria-label="Escanear QR">
@@ -465,8 +465,8 @@ export function AppShell() {
                   className={cn(
                     "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                     pathname.startsWith(item.to)
-                      ? "bg-primary/12 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground"
+                      : "text-sidebar-mute hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground",
                   )}
                 >
                   <item.icon className="size-3.5" />

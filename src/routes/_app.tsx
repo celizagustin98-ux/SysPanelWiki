@@ -45,7 +45,7 @@ function BootSkeleton() {
           ))}
         </div>
       </aside>
-      <div className="flex-1 space-y-6 bg-background p-6 md:my-2.5 md:mr-2.5 md:rounded-[1.375rem] lg:p-8">
+      <div className="flex-1 space-y-6 bg-background p-6 md:rounded-l-[1.375rem] lg:p-8">
         <div className="space-y-2">
           <div className="skeleton h-3 w-28" />
           <div className="skeleton h-7 w-64" />

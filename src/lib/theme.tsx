@@ -12,7 +12,7 @@ type CtxTema = {
 };
 const Ctx = createContext<CtxTema>({ theme: "dark", toggle: () => {}, poner: () => {} });
 
-const COLOR_BARRA: Record<Theme, string> = { light: "#cfd9e5", dark: "#0a0d13" };
+const COLOR_BARRA: Record<Theme, string> = { light: "#1f2d49", dark: "#0c1426" };
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   // El script de arranque en __root ya aplicó la clase: se toma de ahí para no parpadear.
