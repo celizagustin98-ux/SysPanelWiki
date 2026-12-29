@@ -81,7 +81,7 @@ export function MenuCuenta({
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={(e) => (e.preventDefault(), toggle())}>
+        <DropdownMenuItem onSelect={(e) => (e.preventDefault(), toggle(e.currentTarget as Element))}>
           {theme === "dark" ? <Sun /> : <Moon />} {theme === "dark" ? "Modo claro" : "Modo oscuro"}
         </DropdownMenuItem>
         <DropdownMenuSub>

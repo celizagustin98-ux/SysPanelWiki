@@ -8,6 +8,7 @@ import { VisorPdf } from "@/components/VisorPdf";
 import { api, getToken } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { colapsar } from "@/lib/movimiento";
 
 type Adjunto = {
   id: string;
@@ -135,6 +136,7 @@ export function Adjuntos({ entidad, entidadId, canEdit, compacto }: { entidad: "
     const { error } = await api.from("adjuntos").delete().eq("id", a.id);
     if (error) return toast.error(error.message);
     toast.success("Adjunto eliminado");
+    await colapsar(a.id);
     void qc.invalidateQueries({ queryKey: key });
   };
 
@@ -160,7 +162,7 @@ export function Adjuntos({ entidad, entidadId, canEdit, compacto }: { entidad: "
           type="button"
           onClick={() => input.current?.click()}
           className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 text-[13px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground",
+            "flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 text-2sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground",
             compacto ? "py-2.5" : "py-4",
             arrastrando ? "border-primary bg-primary/8 text-primary" : "border-border",
           )}
@@ -180,11 +182,11 @@ export function Adjuntos({ entidad, entidadId, canEdit, compacto }: { entidad: "
           {adjuntos.map((a) => {
             const Icono = icono(a.mime, a.file_name);
             return (
-              <li key={a.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={a.id} data-fila={a.id} className="flex items-center gap-3 px-3 py-2">
                 <Icono className="size-4 shrink-0 text-primary" />
                 <button type="button" onClick={() => ver(a)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-[13px] font-medium hover:underline">{a.file_name}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="block truncate text-2sm font-medium hover:underline">{a.file_name}</span>
+                  <span className="block truncate text-2xs text-muted-foreground">
                     {[peso(a.file_size), a.created_by_nombre, new Date(a.created_at).toLocaleDateString("es-AR")].filter(Boolean).join(" · ")}
                   </span>
                 </button>
@@ -214,7 +216,7 @@ export function Adjuntos({ entidad, entidadId, canEdit, compacto }: { entidad: "
 export function ContadorAdjuntos({ n }: { n: number }) {
   if (!n) return null;
   return (
-    <span className="inline-flex items-center gap-0.5 text-[10px] opacity-70">
+    <span className="inline-flex items-center gap-0.5 text-2xs opacity-70">
       <Paperclip className="size-3" />
       {n}
     </span>

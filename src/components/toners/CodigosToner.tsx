@@ -121,7 +121,7 @@ export function CodigosToner({ acciones }: { acciones?: ReactNode }) {
             >
               <ChevronLeft className="size-4" />
             </Button>
-            <span className="min-w-[8.5rem] text-center text-[13px] font-semibold">
+            <span className="min-w-[8.5rem] text-center text-2sm font-semibold">
               {nombreMes(mes)}
             </span>
             <Button
@@ -210,7 +210,7 @@ export function CodigosToner({ acciones }: { acciones?: ReactNode }) {
                           style={{ width: `${(usados / l.unidades.length) * 100}%` }}
                         />
                       </div>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-2xs text-muted-foreground">
                         <b className="num text-foreground">{usados}</b> de {l.unidades.length}{" "}
                         usados
                       </p>

@@ -154,7 +154,7 @@ export function NuevoTicket({
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Qué pasa</p>
+              <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Qué pasa</p>
               {plantillas.length > 0 && (
                 <Select value="" onValueChange={usarPlantilla}>
                   <SelectTrigger className="h-8 w-auto gap-2 text-xs">
@@ -188,7 +188,7 @@ export function NuevoTicket({
                 value={checklist}
                 onChange={(e) => setChecklist(e.target.value)}
                 placeholder={"Una tarea por renglón:\nRevisar la PC\nCambiar monitor\nProbar impresora"}
-                className="text-[13px]"
+                className="text-2sm"
               />
             </div>
             {titulo.trim().length >= 3 &&
@@ -226,7 +226,7 @@ export function NuevoTicket({
               ))}
           </div>
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Clasificación</p>
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Clasificación</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Tipo</Label>
@@ -281,7 +281,7 @@ export function NuevoTicket({
             <InstructivosSugeridos categoria={categoria} />
           </div>
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Contexto</p>
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Contexto</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Solicitante</Label>

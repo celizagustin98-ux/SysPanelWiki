@@ -375,30 +375,30 @@ export function Respaldos({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-medium">{fechaHora(r.fecha)}</span>
                         <span className="text-xs text-muted-foreground">{haceCuanto(r.fecha)}</span>
-                        <Badge variant={m.variant} className="h-5 text-[10px]">
+                        <Badge variant={m.variant} className="h-5 text-2xs">
                           {m.label}
                         </Badge>
                         {r.verificado ? (
-                          <Badge variant="ok" className="h-5 gap-1 text-[10px]">
+                          <Badge variant="ok" className="h-5 gap-1 text-2xs">
                             <CheckCircle2 className="size-3" /> Verificado
                           </Badge>
                         ) : r.verificado === false ? (
-                          <Badge variant="crit" className="h-5 text-[10px]">
+                          <Badge variant="crit" className="h-5 text-2xs">
                             Dañado
                           </Badge>
                         ) : null}
                         {r.copia?.ok && (
-                          <Badge variant="info" className="h-5 gap-1 text-[10px]">
+                          <Badge variant="info" className="h-5 gap-1 text-2xs">
                             <FolderSync className="size-3" /> Copiado afuera
                           </Badge>
                         )}
                         {r.claveCoincide === false && (
-                          <Badge variant="warn" className="h-5 text-[10px]">
+                          <Badge variant="warn" className="h-5 text-2xs">
                             Otra clave de cifrado
                           </Badge>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-2xs text-muted-foreground">
                         Base {bytes(r.bytes)}
                         {r.archivos ? ` · archivos ${bytes(r.archivos)}` : ""}
                         {r.version ? ` · versión ${r.version}` : ""}
@@ -436,7 +436,7 @@ export function Respaldos({
               })}
             </ul>
           )}
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-2xs text-muted-foreground">
             Carpeta en el servidor: <code className="font-mono">{estado.dir}</code>. Los respaldos
             no incluyen la clave de cifrado: guardala aparte (ver más abajo).
           </p>
@@ -742,7 +742,7 @@ function RestaurarDialog({
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{fechaHora(r.fecha)}</span>{" "}
                   <span className="text-xs text-muted-foreground">· {haceCuanto(r.fecha)}</span>
-                  <span className="block text-[11px] text-muted-foreground">
+                  <span className="block text-2xs text-muted-foreground">
                     {MOTIVOS[r.motivo]?.label ?? r.motivo} · base {bytes(r.bytes)}
                     {r.archivos ? ` · con archivos` : ""}
                   </span>

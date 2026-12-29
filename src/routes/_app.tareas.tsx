@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient, queryOptions, keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, ChevronLeft, ChevronRight, ClipboardList, Inbox, Search, Timer } from "lucide-react";
+import { BarChart3, Check, ChevronLeft, ChevronRight, ClipboardList, Hand, Inbox, Pause, Search, Timer } from "lucide-react";
 import { Solicitudes, useSolicitudesNuevas } from "@/components/tickets/Solicitudes";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ import { ReopenDialog } from "@/components/tickets/ReopenDialog";
 import { TicketDetail } from "@/components/tickets/TicketDetail";
 import { NuevoTicket } from "@/components/tickets/NuevoTicket";
 import { SLA_HORAS, calcularSla } from "@/components/tickets/sla";
+import { Abanico, Deslizable } from "@/components/Vivo";
 
 export const Route = createFileRoute("/_app/tareas")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -180,7 +181,10 @@ function TicketsPage() {
     },
   });
 
+  // Persona elegida en el abanico: muestra solo lo que tiene asignado.
+  const [persona, setPersona] = useState<string | null>(null);
   const esMio = (t: TicketT) => {
+    if (persona && t.asignado_a !== persona) return false;
     if (alcance === "asignados") return t.asignado_a === user?.id;
     if (alcance === "creados") return t.solicitante_id === user?.id;
     return true;
@@ -208,8 +212,8 @@ function TicketsPage() {
     );
   };
 
-  const list = useMemo(() => applyQ(openTickets), [openTickets, q, alcance, user?.id]);
-  const hist = useMemo(() => applyQ(historyTickets), [historyTickets, q, alcance, user?.id]);
+  const list = useMemo(() => applyQ(openTickets), [openTickets, q, alcance, user?.id, persona]);
+  const hist = useMemo(() => applyQ(historyTickets), [historyTickets, q, alcance, user?.id, persona]);
 
   const groups = useMemo(() => {
     const sinAsignar = list.filter((t) => !t.asignado_a);
@@ -280,7 +284,13 @@ function TicketsPage() {
   // Un grupo a la vez y paginado: evita la lista eterna de tickets.
   const [grupoSel, setGrupoSel] = useState<string>("todos");
   const [pagina, setPagina] = useState(1);
-  useEffect(() => setPagina(1), [grupoSel, q, alcance]);
+  useEffect(() => setPagina(1), [grupoSel, q, alcance, persona]);
+  // Quiénes tienen tickets abiertos y cuántos (abanico de la bandeja).
+  const equipo = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const t of openTickets) if (t.asignado_a) n.set(t.asignado_a, (n.get(t.asignado_a) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  }, [openTickets]);
   const POR_PAGINA = 15;
   const grupoActual = groups.find((g) => g.key === grupoSel);
   const visibles = grupoActual ? grupoActual.items : list;
@@ -350,6 +360,17 @@ function TicketsPage() {
     refetch();
   };
 
+  /** Cambio rápido (deslizar o botón de la fila): se puede deshacer desde el aviso. */
+  const avanzar = async (t: TicketT, estado: string) => {
+    const antes = { estado: t.estado, asignado_a: t.asignado_a, resuelto_en: t.resuelto_en ?? null, cerrado_en: t.cerrado_en ?? null };
+    await patchTicket(t.id, {
+      estado,
+      ...(estado === "resuelto" ? { resuelto_en: new Date().toISOString() } : {}),
+      ...(estado === "cerrado" ? { cerrado_en: new Date().toISOString() } : {}),
+    });
+    toast.success(`${ticketLabel(t)}: ${estadoLabel(estado).toLowerCase()}`, { duration: 5000, action: { label: "Deshacer", onClick: () => void patchTicket(t.id, antes) } });
+  };
+
   const autoasignar = async (t: TicketT) => {
     if (!user?.id) return;
     await patchTicket(
@@ -414,12 +435,12 @@ function TicketsPage() {
       />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-      <div className="inline-flex rounded-lg border border-border bg-card p-1 shadow-xs">
+      <div className="inline-flex flex-wrap rounded-xl border border-border bg-card p-1 shadow-xs">
         <button
           type="button"
           onClick={() => setVista("activos")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition",
             vista === "activos"
               ? "bg-primary/12 text-primary"
               : "text-muted-foreground hover:text-foreground",
@@ -429,7 +450,7 @@ function TicketsPage() {
           Activos
           <span
             className={cn(
-              "num inline-flex min-w-5 justify-center rounded px-1.5 text-[11px] font-semibold",
+              "num inline-flex min-w-5 justify-center rounded px-1.5 text-2xs font-semibold",
               vista === "activos" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
             )}
           >
@@ -440,7 +461,7 @@ function TicketsPage() {
           type="button"
           onClick={() => setVista("historial")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition",
             vista === "historial"
               ? "bg-primary/12 text-primary"
               : "text-muted-foreground hover:text-foreground",
@@ -449,7 +470,7 @@ function TicketsPage() {
           Historial
           <span
             className={cn(
-              "num inline-flex min-w-5 justify-center rounded px-1.5 text-[11px] font-semibold",
+              "num inline-flex min-w-5 justify-center rounded px-1.5 text-2xs font-semibold",
               vista === "historial" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
             )}
           >
@@ -460,7 +481,7 @@ function TicketsPage() {
           type="button"
           onClick={() => setVista("metricas")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition",
             vista === "metricas" ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -472,21 +493,21 @@ function TicketsPage() {
           onClick={() => setVista("solicitudes")}
           title="Pedidos que llegan por los QR de cada lugar"
           className={cn(
-            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+            "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition",
             vista === "solicitudes" ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >
           <Inbox className="size-3.5" />
           Solicitudes
           {solicitudesNuevas > 0 && (
-            <span className="num inline-flex min-w-5 justify-center rounded bg-crit px-1.5 text-[11px] font-semibold text-white">
+            <span className="num inline-flex min-w-5 justify-center rounded bg-crit px-1.5 text-2xs font-semibold text-background">
               {solicitudesNuevas}
             </span>
           )}
         </button>
       </div>
         {vista !== "metricas" && vista !== "solicitudes" && (
-        <div role="group" aria-label="Qué tickets ver" className="inline-flex flex-wrap rounded-lg border border-border bg-card p-1 shadow-xs">
+        <div role="group" aria-label="Qué tickets ver" className="inline-flex flex-wrap rounded-xl border border-border bg-card p-1 shadow-xs">
           {ALCANCES.map((a) => (
             <button
               key={a.key}
@@ -495,14 +516,14 @@ function TicketsPage() {
               aria-pressed={alcance === a.key}
               onClick={() => setAlcance(a.key)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+                "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition",
                 alcance === a.key ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {a.label}
               <span
                 className={cn(
-                  "num inline-flex min-w-5 justify-center rounded px-1.5 text-[11px] font-semibold",
+                  "num inline-flex min-w-5 justify-center rounded px-1.5 text-2xs font-semibold",
                   alcance === a.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
                 )}
               >
@@ -511,6 +532,21 @@ function TicketsPage() {
             </button>
           ))}
         </div>
+        )}
+        {vista === "activos" && equipo.length > 1 && (
+          <div className="ml-auto flex items-center gap-2">
+            {persona && (
+              <button type="button" onClick={() => setPersona(null)} className="text-xs font-medium text-primary hover:underline">
+                Ver a todos
+              </button>
+            )}
+            <Abanico
+              etiqueta="Ver los tickets de una persona"
+              activa={persona}
+              onElegir={setPersona}
+              personas={equipo.map(([id, n]) => ({ id, n, nombre: nombre(id), titulo: `${nombre(id)}: ${n} ${n === 1 ? "ticket" : "tickets"}` }))}
+            />
+          </div>
         )}
       </div>
 
@@ -537,7 +573,7 @@ function TicketsPage() {
                   onClick={() => setGrupoSel(g.key)}
                   aria-pressed={grupoSel === g.key}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
                     grupoSel === g.key ? "border-primary bg-primary/10 font-medium text-primary" : "border-border/70 text-muted-foreground hover:border-primary/40 hover:text-foreground",
                     g.key === "sla" && g.items.length > 0 && grupoSel !== g.key && "border-crit/40 text-crit",
                   )}
@@ -597,6 +633,7 @@ function TicketsPage() {
                 onOpen={setSelectedId}
                 onPatch={patchTicket}
                 onAuto={autoasignar}
+                onAvanzar={avanzar}
               />
               <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>
@@ -738,6 +775,14 @@ function AccionesLote({
   );
 }
 
+/** Paso que sigue a cada estado: es lo que ofrece el botón de la fila y el deslizar en el celular. */
+const SIGUIENTE: Record<string, { accion: string; a: string } | undefined> = {
+  asignado: { accion: "Empezar", a: "en_curso" },
+  en_curso: { accion: "Resolver", a: "resuelto" },
+  esperando: { accion: "Retomar", a: "en_curso" },
+  resuelto: { accion: "Terminar", a: "cerrado" },
+};
+
 function TicketTable({
   items,
   marcados,
@@ -747,6 +792,7 @@ function TicketTable({
   onOpen,
   onPatch,
   onAuto,
+  onAvanzar,
 }: {
   items: TicketT[];
   marcados: Set<string>;
@@ -756,6 +802,7 @@ function TicketTable({
   onOpen: (id: string) => void;
   onPatch: (id: string, values: Record<string, unknown>, msg?: string) => Promise<void>;
   onAuto: (t: TicketT) => Promise<void>;
+  onAvanzar: (t: TicketT, estado: string) => Promise<void>;
 }) {
   // Avance del checklist de los tickets de la página, en una sola consulta.
   const ids = items.map((t) => t.id);
@@ -767,8 +814,8 @@ function TicketTable({
   });
   const avance = new Map(checklist.map((c) => [c.tarea_id, c]));
   return (
-    <div className="overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-panel)]">
-      <div className="hidden grid-cols-[minmax(0,1.7fr)_88px_120px_140px_100px_110px] gap-2 border-b border-border/50 px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
+    <div className="stagger panel overflow-hidden">
+      <div className="hidden grid-cols-[minmax(0,1.6fr)_124px_130px_140px_84px_110px] gap-x-3 border-b border-border/50 px-4 py-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground lg:grid">
         <span>Ticket</span>
         <span>Prioridad</span>
         <span>Estado</span>
@@ -776,13 +823,26 @@ function TicketTable({
         <span>Actividad</span>
         <span className="text-right">Acción</span>
       </div>
-      {items.map((t, i) => (
+      {items.map((t, i) => {
+        const paso = SIGUIENTE[t.estado];
+        return (
+        <div key={t.id} data-fila={t.id} className={cn(i > 0 && "border-t border-border/60")}>
+        <Deslizable
+          derecha={
+            !canWrite
+              ? null
+              : !t.asignado_a
+                ? { texto: "Tomar", icono: <Hand />, tono: "info", accion: () => void onAuto(t) }
+                : paso
+                  ? { texto: paso.accion, icono: <Check />, tono: "ok", accion: () => void onAvanzar(t, paso.a) }
+                  : null
+          }
+          izquierda={canWrite && t.asignado_a && t.estado !== "esperando" && t.estado !== "resuelto" ? { texto: "En espera", icono: <Pause />, tono: "warn", accion: () => void onAvanzar(t, "esperando") } : null}
+        >
         <div
-          key={t.id}
           onClick={(e) => clicDeFila(e, () => onOpen(t.id))}
           className={cn(
-            "fila-clic relative grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,1.7fr)_88px_120px_140px_100px_110px] lg:items-center",
-            i > 0 && "border-t border-border/40",
+            "fila-clic relative grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(0,1.6fr)_124px_130px_140px_84px_110px] lg:items-center",
           )}
         >
           <span aria-hidden className={cn("absolute inset-y-2 left-0 w-1 rounded-r-full", colorEstado(t.estado).barra)} />
@@ -797,7 +857,7 @@ function TicketTable({
             />
           )}
           <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(t.id)}>
-            <p className="text-[14px] font-semibold leading-snug tracking-tight">{t.titulo}</p>
+            <p className="text-sm font-semibold leading-snug tracking-tight">{t.titulo}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <span className="font-mono">{ticketLabel(t)}</span>
               {t.solicitante_nombre && (
@@ -807,18 +867,18 @@ function TicketTable({
                 </>
               )}
               {(t.etiquetas || []).slice(0, 2).map((tag) => (
-                <span key={tag} className="rounded-full bg-muted px-1.5 py-px text-[10px]">
+                <span key={tag} className="rounded-full bg-muted px-1.5 py-px text-2xs">
                   #{tag}
                 </span>
               ))}
               {t.categoria && (
-                <span className="rounded-full bg-muted px-1.5 py-px text-[10px]">#{t.categoria.toLowerCase()}</span>
+                <span className="rounded-full bg-muted px-1.5 py-px text-2xs">#{t.categoria.toLowerCase()}</span>
               )}
               {avance.get(t.id) && (
                 <span
                   title="Checklist de tareas"
                   className={cn(
-                    "num inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[10px] font-semibold",
+                    "num inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-2xs font-semibold",
                     avance.get(t.id)!.hechas === avance.get(t.id)!.total ? "bg-ok/14 text-ok" : "bg-primary/12 text-primary",
                   )}
                 >
@@ -832,7 +892,7 @@ function TicketTable({
           <div className="flex flex-col gap-1">
             <span
               className={cn(
-                "inline-flex w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                "inline-flex w-fit rounded-full px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide",
                 PRIO_BADGE[t.prioridad] ?? PRIO_BADGE.media,
               )}
             >
@@ -872,7 +932,7 @@ function TicketTable({
                 </SelectContent>
               </Select>
             ) : (
-              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", ESTADO_BADGE[t.estado])}>
+              <span className={cn("rounded-full px-2 py-0.5 text-2xs font-medium", ESTADO_BADGE[t.estado])}>
                 {estadoLabel(t.estado)}
               </span>
             )}
@@ -881,7 +941,7 @@ function TicketTable({
           <div className="flex min-w-0 items-center gap-2">
             {t.asignado_a ? (
               <>
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-2xs font-semibold">
                   {initials(nombre(t.asignado_a))}
                 </span>
                 <span className="text-xs leading-snug">{nombre(t.asignado_a)}</span>
@@ -893,7 +953,7 @@ function TicketTable({
 
           <div className="text-xs text-muted-foreground">
             <p>{formatDay(t.updated_at ?? t.created_at) || tiempoRelativo(t.updated_at)}</p>
-            {t.vence_el && <p className="text-[11px] text-crit">{formatDay(t.vence_el)}</p>}
+            {t.vence_el && <p className="text-2xs text-crit">{formatDay(t.vence_el)}</p>}
           </div>
 
           <div className="col-span-2 flex justify-end gap-1.5 lg:col-span-1">
@@ -902,14 +962,17 @@ function TicketTable({
                 Autoasignar
               </Button>
             )}
-            {t.asignado_a && (
-              <span className="inline-flex items-center rounded-full bg-warn/12 px-2.5 py-1 text-[11px] font-medium text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]">
-                Asignado
-              </span>
+            {canWrite && t.asignado_a && paso && (
+              <Button size="sm" variant="outline" className="h-8 rounded-full text-xs" onClick={() => void onAvanzar(t, paso.a)}>
+                {paso.accion}
+              </Button>
             )}
           </div>
         </div>
-      ))}
+        </Deslizable>
+        </div>
+        );
+      })}
     </div>
   );
 }
@@ -922,7 +985,7 @@ function SlaChip({ t }: { t: TicketT }) {
     <span
       title={`SLA ${PRIO_LABEL[t.prioridad] ?? t.prioridad}: ${SLA_HORAS[t.prioridad]?.respuesta ?? 8} h para tomarlo y ${SLA_HORAS[t.prioridad]?.resolucion ?? 72} h para resolverlo`}
       className={cn(
-        "inline-flex w-fit items-center gap-1 text-[10.5px] font-medium leading-tight",
+        "inline-flex w-fit items-center gap-1 text-2xs font-medium leading-tight",
         sla.tono === "crit" ? "text-crit" : sla.tono === "warn" ? "text-warn" : "text-muted-foreground",
       )}
     >
@@ -982,7 +1045,7 @@ function MetricasTecnicos({ nombre }: { nombre: (id: string | null) => string })
               type="button"
               onClick={() => setDias(Number(d))}
               className={cn(
-                "rounded-md px-3 py-1.5 text-[13px] font-medium transition",
+                "rounded-md px-3 py-1.5 text-2sm font-medium transition",
                 dias === d ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -1005,7 +1068,7 @@ function MetricasTecnicos({ nombre }: { nombre: (id: string | null) => string })
 
       <div className="overflow-x-auto rounded-2xl bg-card shadow-[var(--shadow-panel)]">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b border-border/50 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <thead className="border-b border-border/50 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-2 text-left">Técnico</th>
               <th className="px-3 py-2 text-right">Resueltos</th>
@@ -1184,7 +1247,7 @@ function HistorialMes({
       ) : tickets.length === 0 ? (
         <div className="empty-state panel bg-grid">
           <p className="text-sm font-semibold">Sin tickets archivados en {MESES[mes.getMonth()]}</p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Usá las flechas para recorrer otros meses.</p>
+          <p className="mt-1 text-2sm text-muted-foreground">Usá las flechas para recorrer otros meses.</p>
         </div>
       ) : (
         <div className="space-y-5">
@@ -1198,7 +1261,7 @@ function HistorialMes({
                   <div key={t.id} onClick={(e) => clicDeFila(e, () => onOpen(t.id))} className="fila-clic flex flex-wrap items-center gap-3 px-4 py-3">
                     <span className="led" data-tone={t.estado === "cerrado" ? "ok" : undefined} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium">{t.titulo}</p>
+                      <p className="truncate text-2sm font-medium">{t.titulo}</p>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         <span className="num">{ticketLabel(t)}</span>
                         {t.categoria ? ` · ${t.categoria}` : ""}
@@ -1206,7 +1269,7 @@ function HistorialMes({
                         {t.solicitante_nombre ? ` · ${t.solicitante_nombre}` : ""}
                       </p>
                     </div>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", ESTADO_BADGE[t.estado])}>
+                    <span className={cn("rounded-full px-2 py-0.5 text-2xs font-semibold", ESTADO_BADGE[t.estado])}>
                       {estadoLabel(t.estado)}
                     </span>
                     <span className="hidden w-32 truncate text-xs text-muted-foreground sm:block">{nombre(t.asignado_a)}</span>
@@ -1240,7 +1303,7 @@ function Ranking({ titulo, items, max, color }: { titulo: string; items: [string
       <p className="eyebrow mb-3">{titulo}</p>
       <div className="space-y-2.5">
         {items.map(([label, n]) => (
-          <div key={label} className="grid grid-cols-[minmax(0,9rem)_1fr_2rem] items-center gap-3 text-[13px]">
+          <div key={label} className="grid grid-cols-[minmax(0,9rem)_1fr_2rem] items-center gap-3 text-2sm">
             <span className="truncate">{label}</span>
             <div className="meter" style={{ ["--meter" as string]: color }}>
               <span style={{ width: `${(n / max) * 100}%` }} />

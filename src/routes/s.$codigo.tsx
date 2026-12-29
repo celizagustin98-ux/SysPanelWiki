@@ -119,7 +119,7 @@ function SolicitudPage() {
             <p className="truncate text-sm font-semibold">
               {info.data?.organizacion || marca.nombre}
             </p>
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-2xs text-muted-foreground">
               {info.data?.area || marca.area}
             </p>
           </div>
@@ -213,7 +213,7 @@ function Formulario({ codigo, lugar }: { codigo: string; lugar: NonNullable<Info
                 <Copy className="size-4" />
               </button>
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-2xs text-muted-foreground">
               Volvé a escanear este QR para ver cómo va (queda guardado en este celular).
             </p>
           </div>
@@ -381,7 +381,7 @@ function TarjetaEstado({ e }: { e: Estado }) {
           {new Date(e.creada).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}
           {e.lugar ? ` · ${e.lugar}` : ""}
         </p>
-        {x.detalle && <p className="mt-1 text-[13px]">{x.detalle}</p>}
+        {x.detalle && <p className="mt-1 text-2sm">{x.detalle}</p>}
       </div>
     </div>
   );

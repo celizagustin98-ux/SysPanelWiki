@@ -127,7 +127,7 @@ export function CicloVida({
         )}
       </div>
       {dadoDeBaja && (
-        <p className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[13px]">
+        <p className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-2sm">
           Dado de baja
           {item.fecha_baja ? ` el ${aFecha(item.fecha_baja)?.toLocaleDateString("es-AR")}` : ""}
           {item.motivo_baja ? `: ${item.motivo_baja}` : ""}
@@ -135,7 +135,7 @@ export function CicloVida({
       )}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
         <div>
-          <dt className="text-[11px] text-muted-foreground">Vida útil</dt>
+          <dt className="text-2xs text-muted-foreground">Vida útil</dt>
           <dd>
             {canEdit ? (
               <select
@@ -157,7 +157,7 @@ export function CicloVida({
           </dd>
         </div>
         <div>
-          <dt className="text-[11px] text-muted-foreground">Fin de vida útil</dt>
+          <dt className="text-2xs text-muted-foreground">Fin de vida útil</dt>
           <dd
             className={cn(
               "font-medium",
@@ -173,15 +173,15 @@ export function CicloVida({
           </dd>
         </div>
         <div>
-          <dt className="text-[11px] text-muted-foreground">Valor actual (estimado)</dt>
+          <dt className="text-2xs text-muted-foreground">Valor actual (estimado)</dt>
           <dd className="font-medium">{valorActual != null ? moneda(valorActual) : "—"}</dd>
         </div>
         <div>
-          <dt className="text-[11px] text-muted-foreground">Gastado en reparaciones</dt>
+          <dt className="text-2xs text-muted-foreground">Gastado en reparaciones</dt>
           <dd className="font-medium">{reparaciones ? moneda(reparaciones) : "—"}</dd>
         </div>
         <div className="col-span-2">
-          <dt className="text-[11px] text-muted-foreground">Costo total (compra + reparaciones)</dt>
+          <dt className="text-2xs text-muted-foreground">Costo total (compra + reparaciones)</dt>
           <dd className="font-semibold">
             {costo || reparaciones ? moneda(costo + reparaciones) : "—"}
             {costo > 0 && reparaciones > costo * 0.5 && (
@@ -202,7 +202,7 @@ export function CicloVida({
                 style={{ width: `${usado * 100}%` }}
               />
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-2xs text-muted-foreground">
               {Math.round(usado * 100)}% de su vida útil (amortización lineal).
             </p>
           </div>

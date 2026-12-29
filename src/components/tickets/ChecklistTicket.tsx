@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { colapsar } from "@/lib/movimiento";
+import { ListaArrastrable } from "@/components/Vivo";
 
 export type ItemChecklist = { id: string; titulo: string; hecha: boolean; orden: number; hecha_por_nombre: string | null; hecha_at: string | null };
 
@@ -109,20 +111,35 @@ export function ChecklistTicket({ tareaId, canWrite, onCambio }: { tareaId: stri
     );
   };
 
-  const quitar = (i: ItemChecklist) =>
-    cambiar(
+  /** Guarda el orden nuevo (solo los renglones que cambiaron de lugar). */
+  const ordenar = (nuevo: ItemChecklist[]) => {
+    const conOrden = nuevo.map((x, orden) => ({ ...x, orden }));
+    const movidos = conOrden.filter((x) => items.find((i) => i.id === x.id)?.orden !== x.orden);
+    return cambiar(
+      () => conOrden,
+      async () => {
+        const r = await Promise.all(movidos.map((x) => api.from("tarea_subtareas").update({ orden: x.orden }).eq("id", x.id)));
+        return { error: r.find((x) => x.error)?.error ?? null };
+      },
+    );
+  };
+
+  const quitar = async (i: ItemChecklist) => {
+    await colapsar(i.id);
+    return cambiar(
       (l) => l.filter((x) => x.id !== i.id),
       () => api.from("tarea_subtareas").delete().eq("id", i.id),
     );
+  };
 
   return (
     <section className="rounded-xl border border-border/70 p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           <ListChecks className="size-3.5" /> Checklist de tareas
         </p>
         {items.length > 0 && (
-          <span className={cn("num rounded-full px-2 py-0.5 text-[11px] font-semibold", hechas === items.length ? "bg-ok/14 text-ok" : "bg-muted text-muted-foreground")}>
+          <span className={cn("num rounded-full px-2 py-0.5 text-2xs font-semibold", hechas === items.length ? "bg-ok/14 text-ok" : "bg-muted text-muted-foreground")}>
             {hechas}/{items.length}
           </span>
         )}
@@ -137,9 +154,10 @@ export function ChecklistTicket({ tareaId, canWrite, onCambio }: { tareaId: stri
           <div className={cn("h-full rounded-full transition-all duration-300", hechas === items.length ? "bg-ok" : "bg-primary")} style={{ width: `${progreso}%` }} />
         </div>
       )}
-      <ul className="space-y-0.5">
-        {items.map((i) => (
-          <li key={i.id} className="group flex items-start gap-2.5 rounded-md px-1.5 py-1.5 transition-colors hover:bg-muted/50">
+      <ListaArrastrable items={items} puede={canWrite} onOrden={(n) => void ordenar(n)} className="space-y-0.5">
+        {(i, manija) => (
+          <div className="group flex items-start gap-2.5 rounded-md px-1.5 py-1.5 transition-colors hover:bg-muted/50">
+            {manija}
             <Checkbox className="mt-0.5" checked={i.hecha} disabled={!canWrite} onCheckedChange={(v) => void tildar(i, v === true)} />
             <div className="min-w-0 flex-1">
               {editando === i.id ? (
@@ -169,7 +187,7 @@ export function ChecklistTicket({ tareaId, canWrite, onCambio }: { tareaId: stri
                 </button>
               )}
               {i.hecha && i.hecha_por_nombre && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   ✓ {i.hecha_por_nombre}
                   {i.hecha_at ? ` · ${new Date(i.hecha_at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` : ""}
                 </p>
@@ -180,9 +198,9 @@ export function ChecklistTicket({ tareaId, canWrite, onCambio }: { tareaId: stri
                 <Trash2 className="size-3.5" />
               </button>
             )}
-          </li>
-        ))}
-      </ul>
+          </div>
+        )}
+      </ListaArrastrable>
       {items.length === 0 && <p className="px-1.5 text-xs text-muted-foreground">Sin tareas. Agregá lo que hay que hacer (podés pegar varias, una por renglón).</p>}
       {canWrite && (
         <form

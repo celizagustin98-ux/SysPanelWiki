@@ -81,6 +81,7 @@ import { useAuth } from "@/lib/auth";
 import { abrirPdfPedido } from "@/lib/toner-pedido-pdf";
 import { cn } from "@/lib/utils";
 import { imprimirEtiquetasToner } from "@/lib/etiquetas-toner";
+import { colapsar } from "@/lib/movimiento";
 
 export const Route = createFileRoute("/_app/toners")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -298,13 +299,13 @@ function TonersPage() {
       />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex h-auto flex-wrap gap-1">
+        <TabsList className="flex h-auto w-fit flex-wrap gap-1">
           <TabsTrigger value="deposito">Depósito</TabsTrigger>
           <TabsTrigger value="cambios">Cambios de tóner</TabsTrigger>
           <TabsTrigger value="pedidos" className="gap-1.5">
             Pedidos
             {criticos.length > 0 && (
-              <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">
+              <Badge variant="destructive" className="h-5 px-1.5 text-2xs">
                 {criticos.length}
               </Badge>
             )}
@@ -401,7 +402,7 @@ function TonersPage() {
                       <TableHead>Modelo</TableHead>
                       <TableHead>Disponibles</TableHead>
                       <TableHead>Mínimo</TableHead>
-                      <TableHead>Último movimiento</TableHead>
+                      <TableHead className="hidden lg:table-cell">Último movimiento</TableHead>
                       {canWrite && <TableHead className="text-right">Acciones</TableHead>}
                     </TableRow>
                   </TableHeader>
@@ -410,7 +411,7 @@ function TonersPage() {
                       const bajo = m.stock <= m.stock_minimo;
                       const ultimo = ultimoPorModelo.get(m.id);
                       return (
-                        <TableRow key={m.id}>
+                        <TableRow key={m.id} data-fila={m.id}>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <div
@@ -445,6 +446,14 @@ function TonersPage() {
                               >
                                 {bajo ? "Crítico" : m.stock <= m.stock_minimo * 2 ? "Bajo" : "OK"}
                               </Badge>
+                              {modeloIdsPendientes.has(m.id) && (
+                                <Badge
+                                  variant="outline"
+                                  className="whitespace-nowrap border-warn/50 text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]"
+                                >
+                                  En pedido
+                                </Badge>
+                              )}
                             </div>
                             <div
                               className="meter mt-1.5 w-32"
@@ -463,24 +472,16 @@ function TonersPage() {
                                 }}
                               />
                             </div>
-                            {modeloIdsPendientes.has(m.id) && (
-                              <Badge
-                                variant="outline"
-                                className="ml-1 border-warn/50 text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]"
-                              >
-                                En pedido
-                              </Badge>
-                            )}
                           </TableCell>
                           <TableCell className="font-mono tabular-nums">{m.stock_minimo}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
+                          <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
                             {ultimo
                               ? `${movimientoLabel(ultimo.tipo)} · ${new Date(ultimo.created_at).toLocaleDateString("es-AR")}`
                               : "—"}
                           </TableCell>
                           {canWrite && (
                             <TableCell className="text-right">
-                              <div className="flex flex-wrap justify-end gap-1">
+                              <div className="flex justify-end gap-1">
                                 <IngresarStock
                                   modelos={modelos}
                                   modeloFijo={m}
@@ -488,7 +489,7 @@ function TonersPage() {
                                   onDone={refresh}
                                   trigger={
                                     <Button size="sm" variant="secondary" className="h-8">
-                                      <PackagePlus className="size-3.5" /> Ingresar
+                                      <PackagePlus className="hidden size-3.5 lg:block" /> Ingresar
                                     </Button>
                                   }
                                 />
@@ -499,7 +500,7 @@ function TonersPage() {
                                   onDone={refresh}
                                   trigger={
                                     <Button size="sm" variant="outline" className="h-8">
-                                      <PackageMinus className="size-3.5" /> Sacar
+                                      <PackageMinus className="hidden size-3.5 lg:block" /> Sacar
                                     </Button>
                                   }
                                 />
@@ -752,7 +753,7 @@ function PedidoDialog({
             </Button>
           </div>
           <div className="overflow-hidden rounded-lg border border-border/70">
-            <div className="grid grid-cols-[auto_1fr_72px_96px] gap-2 border-b border-border/70 bg-muted/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="grid grid-cols-[auto_1fr_72px_96px] gap-2 border-b border-border/70 bg-muted/40 px-3 py-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
               <span />
               <span>Modelo</span>
               <span className="text-right">Stock</span>
@@ -1012,6 +1013,7 @@ function EliminarModeloDialog({ modelo, onDone }: { modelo: Modelo; onDone: () =
               if (error) return toast.error(error.message);
               toast.success("Eliminado");
               setOpen(false);
+              await colapsar(modelo.id);
               onDone();
             }}
           >
@@ -1161,7 +1163,7 @@ function GenerarCodigosDialog({
                     )}
                   >
                     <p className="truncate text-sm font-medium">{m.nombre}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-2xs text-muted-foreground">
                       sigue <span className="font-mono">{codigo(m, m.correlativo + 1)}</span> · hay{" "}
                       {m.stock}
                     </p>

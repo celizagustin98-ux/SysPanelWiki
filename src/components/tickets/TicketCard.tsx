@@ -38,26 +38,26 @@ export function TicketCard({
       )}
     >
       <button type="button" className="w-full text-left" onClick={onOpen}>
-        <p className="line-clamp-2 text-[13px] font-medium leading-snug tracking-tight">{ticket.titulo}</p>
+        <p className="line-clamp-2 text-2sm font-medium leading-snug tracking-tight">{ticket.titulo}</p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <span
             className={cn(
-              "rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
+              "rounded-md px-1.5 py-0.5 text-2xs font-semibold",
               PRIORIDAD_STYLE[ticket.prioridad] ?? PRIORIDAD_STYLE.media,
             )}
           >
             {prioLabel(ticket.prioridad)}
           </span>
-          <span className="font-mono text-[10px] text-muted-foreground">{ticketLabel(ticket)}</span>
+          <span className="font-mono text-2xs text-muted-foreground">{ticketLabel(ticket)}</span>
         </div>
         <div className="mt-2.5 flex items-center gap-2">
           <span
-            className="grid size-6 place-items-center rounded-full border border-border bg-muted/50 text-[10px] font-semibold text-muted-foreground"
+            className="grid size-6 place-items-center rounded-full border border-border bg-muted/50 text-2xs font-semibold text-muted-foreground"
             title={assigneeName}
           >
             {initials(assigneeName === "Sin asignar" ? null : assigneeName)}
           </span>
-          <span className="truncate text-[11px] text-muted-foreground">
+          <span className="truncate text-2xs text-muted-foreground">
             {ticket.vence_el
               ? formatFecha(ticket.vence_el, { day: "numeric", month: "short" })
               : tiempoRelativo(ticket.updated_at ?? ticket.created_at)}
@@ -72,7 +72,7 @@ export function TicketCard({
             </Button>
           ) : (
             <Select value={ticket.estado} onValueChange={onEstado}>
-              <SelectTrigger className="h-7 text-[11px]">
+              <SelectTrigger className="h-7 text-2xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

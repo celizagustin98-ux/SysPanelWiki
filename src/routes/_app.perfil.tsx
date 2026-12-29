@@ -179,7 +179,7 @@ function PerfilPage() {
                 </Button>
               )}
             </div>
-            <dl className="mt-2 w-full space-y-1.5 border-t border-border pt-4 text-left text-[13px]">
+            <dl className="mt-2 w-full space-y-1.5 border-t border-border pt-4 text-left text-2sm">
               <Dato etiqueta="Usuario" valor={perfil.username ?? "—"} mono />
               <Dato etiqueta="Email" valor={perfil.email} />
               {form.interno && <Dato etiqueta="Interno" valor={form.interno} mono />}
@@ -220,7 +220,7 @@ function PerfilPage() {
                   rows={3}
                   placeholder="En qué te especializás, horario, cómo contactarte…"
                 />
-                <p className="text-right text-[11px] text-muted-foreground">{form.sobre_mi.length}/300</p>
+                <p className="text-right text-2xs text-muted-foreground">{form.sobre_mi.length}/300</p>
               </Campo>
               <div className="flex justify-end">
                 <Button onClick={onGuardar} disabled={!cambios || guardando}>

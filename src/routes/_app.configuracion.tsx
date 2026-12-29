@@ -377,7 +377,7 @@ function Atajo({
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{titulo}</p>
         <p className="num text-xl font-semibold leading-tight">{valor}</p>
-        <p className="truncate text-[11px] text-muted-foreground">{detalle}</p>
+        <p className="truncate text-2xs text-muted-foreground">{detalle}</p>
       </div>
       <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </button>

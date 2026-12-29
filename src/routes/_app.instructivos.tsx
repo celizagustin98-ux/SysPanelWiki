@@ -61,6 +61,7 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { ChecklistInstructivo } from "@/components/instructivos/Checklist";
 import { PanelInstructivo } from "@/components/instructivos/PanelInstructivo";
+import { Carrusel } from "@/components/Vivo";
 
 export const Route = createFileRoute("/_app/instructivos")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -434,7 +435,7 @@ function InstructivosPage() {
 
         <section className="min-w-0 space-y-4">
           <div className="sticky top-[96px] z-20 -mx-1 flex flex-col gap-2 bg-background/90 px-1 py-1.5 backdrop-blur md:top-14 sm:flex-row sm:items-center">
-            <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-[13px]" aria-label="Ruta">
+            <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-2sm" aria-label="Ruta">
               <button
                 type="button"
                 className={cn(
@@ -455,7 +456,7 @@ function InstructivosPage() {
                   <button
                     type="button"
                     onClick={() => goFolder(b.id)}
-                    className={cn("rounded-md px-2 py-1 hover:bg-muted", i === breadcrumb.length - 1 && "text-[15px] font-semibold tracking-tight")}
+                    className={cn("rounded-md px-2 py-1 hover:bg-muted", i === breadcrumb.length - 1 && "text-base font-semibold tracking-tight")}
                   >
                     {b.name}
                   </button>
@@ -702,13 +703,13 @@ function TreeItem({
       onClick={onClick}
       style={{ paddingLeft: 8 + depth * 14 }}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-[13px] transition-colors",
+        "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-2sm transition-colors",
         active ? "bg-primary/12 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count != null && <span className="num text-[11px] opacity-70">{count}</span>}
+      {count != null && <span className="num text-2xs opacity-70">{count}</span>}
     </button>
   );
 }
@@ -833,7 +834,7 @@ function FolderCard({
         <Folder className={lista ? "size-4" : "size-5"} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="break-words text-[13.5px] font-semibold leading-snug">{folder.name}</p>
+        <p className="break-words text-2sm font-semibold leading-snug">{folder.name}</p>
         <p className="text-xs text-muted-foreground">
           {plural(count, "instructivo", "instructivos")}
           {subCount > 0 ? ` · ${subCount} subcarpeta${subCount === 1 ? "" : "s"}` : ""}
@@ -929,7 +930,7 @@ function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onO
         />
       )}
       {canWrite && pendientes.length > 0 && (
-        <div className="panel p-3.5 text-[13px]">
+        <div className="panel p-3.5 text-2sm">
           <p className="font-medium">Búsqueda dentro de los PDF</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {pendientes.length} PDF todavía no se pueden buscar por su contenido. Se procesan en esta computadora; puede tardar un poco.
@@ -946,21 +947,30 @@ function AvisosInicio({ docs, onOpen, canWrite, onIndexado }: { docs: Doc[]; onO
 
 /** Inicio: los más consultados y los últimos actualizados, para usar la wiki como manual. */
 function DestacadosInicio({ docs, folderById, onOpen }: { docs: Doc[]; folderById: Map<string, Carpeta>; onOpen: (d: Doc) => void }) {
-  const masVistos = useMemo(() => [...docs].filter((d) => (d.views ?? 0) > 0).sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 6), [docs]);
+  const masVistos = useMemo(() => [...docs].filter((d) => (d.views ?? 0) > 0).sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 7), [docs]);
   const recientes = useMemo(() => [...docs].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()).slice(0, 6), [docs]);
   if (!docs.length) return null;
   const carpeta = (d: Doc) => folderById.get(d.folder_id ?? "")?.name ?? "Inicio";
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      {masVistos.length > 0 && (
-        <ListaInicio
-          titulo="Más consultados"
-          icono={<Flame className="size-3.5" />}
-          items={masVistos.map((d) => ({ id: d.id, titulo: d.title, detalle: carpeta(d), extra: vistas(d.views), doc: d }))}
-          onOpen={onOpen}
-        />
+    <div className="space-y-4">
+      {masVistos.length > 2 && (
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-semibold">
+            <Flame className="size-4 text-primary" /> Más consultados
+          </p>
+          <Carrusel etiqueta="Instructivos más consultados">
+            {podio(masVistos).map((d) => (
+              <button key={d.id} type="button" onClick={() => onOpen(d)} className="flex h-36 w-full flex-col rounded-2xl bg-card p-4 text-left shadow-[var(--shadow-panel),var(--shadow-md)] transition-colors hover:bg-accent">
+                <span className="text-xs text-muted-foreground">{carpeta(d)}</span>
+                <span className="mt-1 text-base font-semibold leading-snug tracking-tight">{d.title}</span>
+                <span className="mt-auto text-xs font-medium text-primary">{vistas(d.views)}</span>
+              </button>
+            ))}
+          </Carrusel>
+        </div>
       )}
       <ListaInicio
+        columnas
         titulo="Actualizados hace poco"
         icono={<Clock3 className="size-3.5" />}
         items={recientes.map((d) => ({ id: d.id, titulo: d.title, detalle: carpeta(d), extra: formatDate(d.updated_at), doc: d }))}
@@ -970,14 +980,22 @@ function DestacadosInicio({ docs, folderById, onOpen }: { docs: Doc[]; folderByI
   );
 }
 
+/** El más visto al medio y los demás a los costados, alternando. */
+function podio<T>(lista: T[]): T[] {
+  return lista.reduce<T[]>((r, x, i) => (i % 2 ? [...r, x] : [x, ...r]), []);
+}
+
 function ListaInicio({
   titulo,
+  columnas,
   icono,
   tono,
   items,
   onOpen,
 }: {
   titulo: string;
+  /** Pantalla ancha: dos columnas, para no dejar la mitad vacía. */
+  columnas?: boolean;
   icono: ReactNode;
   tono?: "warn" | "crit";
   items: { id: string; titulo: string; detalle?: string; extra?: string; doc?: Doc }[];
@@ -994,9 +1012,9 @@ function ListaInicio({
       >
         {icono} {titulo}
       </p>
-      <ul className="divide-y divide-border/50">
+      <ul className={cn("grid gap-px bg-border/60", columnas && "lg:grid-cols-2")}>
         {items.map((it) => (
-          <li key={it.id}>
+          <li key={it.id} className="bg-card last:odd:col-span-full">
             <button
               type="button"
               disabled={!it.doc}
@@ -1005,10 +1023,10 @@ function ListaInicio({
             >
               <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] leading-snug">{it.titulo}</span>
-                {it.detalle && <span className="block text-[11px] text-muted-foreground">{it.detalle}</span>}
+                <span className="block text-2sm leading-snug">{it.titulo}</span>
+                {it.detalle && <span className="block text-2xs text-muted-foreground">{it.detalle}</span>}
               </span>
-              {it.extra && <span className="shrink-0 pt-0.5 text-[11px] text-muted-foreground">{it.extra}</span>}
+              {it.extra && <span className="shrink-0 pt-0.5 text-2xs text-muted-foreground">{it.extra}</span>}
             </button>
           </li>
         ))}
@@ -1068,9 +1086,9 @@ async function indexarPdf(docId: string, adjuntoId: string | undefined, archivo:
 function EstadoDoc({ doc, pdf }: { doc: Doc; pdf: Adjunto | null | undefined }) {
   return (
     <>
-      {porRevisar(doc) && <span className="rounded bg-crit/12 px-1.5 py-0.5 text-[10.5px] font-medium text-crit">Revisar</span>}
+      {porRevisar(doc) && <span className="rounded bg-crit/12 px-1.5 py-0.5 text-2xs font-medium text-crit">Revisar</span>}
       {!pdf && (
-        <span className="rounded bg-warn/14 px-1.5 py-0.5 text-[10.5px] font-medium text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]">
+        <span className="rounded bg-warn/14 px-1.5 py-0.5 text-2xs font-medium text-[color-mix(in_oklab,var(--warn),var(--foreground)_30%)]">
           Sin PDF
         </span>
       )}
@@ -1102,15 +1120,15 @@ function FileCard({
         )}
       >
         <FileText className={cn("size-4", pdf ? "text-crit" : "text-muted-foreground/60")} />
-        {pdf && <span className="absolute -bottom-1.5 rounded bg-crit px-1 font-mono text-[7.5px] font-bold text-white">PDF</span>}
+        {pdf && <span className="absolute -bottom-1.5 rounded bg-crit px-1 font-mono text-[7.5px] font-bold text-background">PDF</span>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-[13.5px] font-semibold leading-snug">
+        <p className="text-2sm font-semibold leading-snug">
           <Resaltar texto={doc.title} termino={termino} />
         </p>
         {fragmento ? (
           <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-            <span className="mr-1 text-[10.5px] font-medium uppercase tracking-wide text-primary">En el PDF:</span>…
+            <span className="mr-1 text-2xs font-medium uppercase tracking-wide text-primary">En el PDF:</span>…
             <Resaltar texto={fragmento} termino={termino} />…
           </p>
         ) : doc.descripcion ? (
@@ -1121,12 +1139,12 @@ function FileCard({
         <div className="flex flex-wrap items-center gap-1">
           <EstadoDoc doc={doc} pdf={pdf} />
           {(doc.tags ?? []).slice(0, 4).map((t) => (
-            <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+            <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
               #{t}
             </span>
           ))}
         </div>
-        <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[11px] text-muted-foreground">
+        <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-2xs text-muted-foreground">
           {folderName && (
             <span className="inline-flex items-center gap-1">
               <Folder className="size-3" /> {folderName}
@@ -1159,7 +1177,7 @@ function FileTable({
 }) {
   return (
     <div className="panel overflow-x-auto">
-      <table className="w-full min-w-[640px] text-[13px]">
+      <table className="w-full min-w-[640px] text-2sm">
         <thead>
           <tr className="border-b border-border/70 bg-muted/40 text-left text-[0.66rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             <th className="px-3 py-2.5">Instructivo</th>
@@ -1200,7 +1218,7 @@ function FileTable({
                 <td className="px-3 py-2.5">
                   <div className="flex flex-wrap gap-1">
                     {(d.tags ?? []).slice(0, 4).map((t) => (
-                      <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                      <span key={t} className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
                         #{t}
                       </span>
                     ))}
@@ -1235,7 +1253,7 @@ function DropHint({
       <div className="empty-state panel bg-grid">
         <Search className="mb-3 size-6 text-muted-foreground" />
         <p className="text-sm font-semibold">Sin resultados</p>
-        <p className="mt-1 text-[13px] text-muted-foreground">Probá con otra palabra, una etiqueta o el nombre del archivo.</p>
+        <p className="mt-1 text-2sm text-muted-foreground">Probá con otra palabra, una etiqueta o el nombre del archivo.</p>
       </div>
     );
   }
@@ -1250,7 +1268,7 @@ function DropHint({
           <FolderPlus className="size-5" />
         </div>
         <p className="mt-3 text-sm font-semibold">Todavía no hay carpetas</p>
-        <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">Creá una carpeta y entrá en ella para cargar los instructivos.</p>
+        <p className="mt-1 max-w-sm text-2sm text-muted-foreground">Creá una carpeta y entrá en ella para cargar los instructivos.</p>
       </button>
     );
   }
@@ -1265,7 +1283,7 @@ function DropHint({
         <Upload className="size-5" />
       </div>
       <p className="mt-3 text-sm font-semibold">Esta carpeta está vacía</p>
-      <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">
+      <p className="mt-1 max-w-sm text-2sm text-muted-foreground">
         {canWrite ? "Arrastrá PDFs acá o hacé clic para elegirlos. Vas a poder cargar título, descripción y etiquetas de cada uno." : "Todavía no hay instructivos cargados."}
       </p>
     </button>
@@ -1659,7 +1677,7 @@ function DocViewer({
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft /> Volver
         </Button>
-        <nav className="flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground">
+        <nav className="flex min-w-0 items-center gap-1 text-2sm text-muted-foreground">
           <span>Instructivos</span>
           {breadcrumb.map((b) => (
             <span key={b.id} className="inline-flex items-center gap-1">
@@ -1673,7 +1691,7 @@ function DocViewer({
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="panel h-fit overflow-hidden">
           {viendo && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-warn/40 bg-warn/10 px-3 py-2 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2 border-b border-warn/40 bg-warn/10 px-3 py-2 text-2sm">
               <span>
                 Estás viendo la <b>versión {viendo.version}</b> ({formatDate(viendo.created_at)}), que ya no es la vigente.
               </span>
@@ -1750,9 +1768,9 @@ function DocViewer({
                 <p className="eyebrow">Instructivo</p>
                 <h1 className="mt-1 text-lg font-semibold leading-snug tracking-tight">{doc.title}</h1>
                 {doc.descripcion ? (
-                  <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-muted-foreground">{doc.descripcion}</p>
+                  <p className="mt-2 whitespace-pre-line text-2sm leading-relaxed text-muted-foreground">{doc.descripcion}</p>
                 ) : (
-                  <p className="mt-2 text-[13px] italic text-muted-foreground/70">Sin descripción.</p>
+                  <p className="mt-2 text-2sm italic text-muted-foreground/70">Sin descripción.</p>
                 )}
                 {doc.tags?.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
@@ -1814,7 +1832,7 @@ function DocViewer({
               <PanelInstructivo docId={doc.id} canWrite={canWrite} viendo={viendo?.id ?? null} onVerVersion={setViendo} onCambio={onChanged} />
 
               {(doc.review_by || canWrite) && (
-                <div className="border-t border-border/70 pt-4 text-[13px]">
+                <div className="border-t border-border/70 pt-4 text-2sm">
                   <p className="eyebrow">Revisión</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     {doc.review_by ? (
@@ -1842,7 +1860,7 @@ function DocViewer({
                 </div>
               )}
 
-              <details className="group border-t border-border/70 pt-3 text-[13px]">
+              <details className="group border-t border-border/70 pt-3 text-2sm">
                 <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
                   <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" /> Más datos
                 </summary>

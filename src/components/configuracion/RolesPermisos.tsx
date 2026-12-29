@@ -99,7 +99,7 @@ const ACCIONES = [
   { key: "can_view", label: "Ver" },
   { key: "can_create", label: "Crear" },
   { key: "can_edit", label: "Editar" },
-  { key: "can_delete", label: "Eliminar" },
+  { key: "can_delete", label: "Borrar" },
 ] as const;
 type AccionKey = (typeof ACCIONES)[number]["key"];
 
@@ -154,7 +154,7 @@ export function RolChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-2xs font-medium ring-1 ring-inset",
         c.chip,
         className,
       )}
@@ -316,7 +316,7 @@ export function RolesPermisos() {
                     {r.sistema && (
                       <Lock className="size-3 text-muted-foreground" aria-label="Rol del sistema" />
                     )}
-                    <span className="num rounded-md bg-muted px-1.5 text-[11px] text-muted-foreground">
+                    <span className="num rounded-md bg-muted px-1.5 text-2xs text-muted-foreground">
                       {conteo[r.clave] ?? 0}
                     </span>
                   </div>
@@ -325,7 +325,7 @@ export function RolesPermisos() {
                       {r.descripcion}
                     </p>
                   )}
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  <p className="mt-1.5 text-2xs text-muted-foreground">
                     {r.clave === "administrador"
                       ? "Acceso total"
                       : `${accesos(r.clave)} de ${MODULOS_PERMISO.length} módulos visibles`}
@@ -342,7 +342,7 @@ export function RolesPermisos() {
                   <div className="flex items-center gap-2">
                     <RolChip rol={rol} />
                     {rol.sistema && (
-                      <span className="text-[11px] text-muted-foreground">Rol del sistema</span>
+                      <span className="text-2xs text-muted-foreground">Rol del sistema</span>
                     )}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -381,19 +381,19 @@ export function RolesPermisos() {
                 </div>
               </header>
 
-              <div className="flex items-center gap-1 border-b border-border/70 px-3">
+              <div className="flex flex-wrap items-center gap-x-1 border-b border-border/70 px-3">
                 <BotonPanel activo={panel === "permisos"} onClick={() => setPanel("permisos")}>
                   Permisos
                 </BotonPanel>
                 <BotonPanel activo={panel === "miembros"} onClick={() => setPanel("miembros")}>
                   Miembros{" "}
-                  <span className="num ml-1 rounded bg-muted px-1.5 text-[10px]">
+                  <span className="num ml-1 rounded bg-muted px-1.5 text-2xs">
                     {miembros.length}
                   </span>
                 </BotonPanel>
                 {panel === "permisos" && !esAdmin && (
                   <div className="ml-auto flex flex-wrap items-center gap-1 py-1.5">
-                    <span className="mr-1 hidden text-[11px] text-muted-foreground sm:inline">
+                    <span className="mr-1 hidden text-2xs text-muted-foreground sm:inline">
                       Aplicar a todo:
                     </span>
                     {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => (
@@ -419,7 +419,7 @@ export function RolesPermisos() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-border bg-muted/30 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                        <tr className="border-b border-border bg-muted/30 text-left text-2xs uppercase tracking-wider text-muted-foreground">
                           <th className="px-4 py-2.5 font-medium">Módulo</th>
                           {ACCIONES.map((a) => (
                             <th key={a.key} className="w-20 px-2 py-2.5 text-center font-medium">
@@ -463,7 +463,7 @@ export function RolesPermisos() {
                                   </span>
                                   <div className="min-w-0">
                                     <p className="font-medium text-foreground">{m.label}</p>
-                                    <p className="truncate text-[11px] text-muted-foreground">
+                                    <p className="truncate text-2xs text-muted-foreground">
                                       {m.hint}
                                     </p>
                                   </div>
@@ -523,7 +523,7 @@ export function RolesPermisos() {
                                   return (
                                     <span
                                       className={cn(
-                                        "rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+                                        "rounded-md px-1.5 py-0.5 text-2xs font-medium",
                                         n.clase,
                                       )}
                                     >
@@ -538,7 +538,7 @@ export function RolesPermisos() {
                       </tbody>
                     </table>
                   </div>
-                  <footer className="flex items-start gap-2 bg-muted/20 px-4 py-3 text-[12px] text-muted-foreground">
+                  <footer className="flex items-start gap-2 bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
                     <ShieldCheck className="mt-0.5 size-4 shrink-0 text-info" />
                     Sin "Ver" el módulo desaparece del menú y el servidor no entrega sus datos.
                     Marcar Crear/Editar/Eliminar activa "Ver" automáticamente.
@@ -847,7 +847,7 @@ function Miembros({ usuarios }: { usuarios: UsuarioAdmin[] }) {
             </p>
           </div>
           {!u.activo && (
-            <span className="rounded bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:text-rose-300">
+            <span className="rounded bg-rose-500/12 px-1.5 py-0.5 text-2xs font-medium text-rose-700 dark:text-rose-300">
               Suspendido
             </span>
           )}
@@ -875,7 +875,7 @@ function MatrizRoles({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/30 text-left">
-              <th className="sticky left-0 z-10 bg-card px-4 py-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <th className="sticky left-0 z-10 bg-card px-4 py-3 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
                 Módulo
               </th>
               {roles.map((r) => (
@@ -886,7 +886,7 @@ function MatrizRoles({
                     className="text-left hover:opacity-80"
                   >
                     <RolChip rol={r} />
-                    <span className="mt-1 block text-[10px] font-normal text-muted-foreground">
+                    <span className="mt-1 block text-2xs font-normal text-muted-foreground">
                       {conteo[r.clave] ?? 0} usuario{(conteo[r.clave] ?? 0) === 1 ? "" : "s"}
                     </span>
                   </button>
@@ -925,7 +925,7 @@ function MatrizRoles({
                           type="button"
                           onClick={() => onAbrir(r.clave)}
                           className={cn(
-                            "rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-75",
+                            "rounded-md px-1.5 py-0.5 text-2xs font-medium transition-opacity hover:opacity-75",
                             n.clase,
                           )}
                         >
@@ -940,7 +940,7 @@ function MatrizRoles({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 bg-muted/15 px-4 py-2 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 bg-muted/15 px-4 py-2 text-2xs text-muted-foreground">
         <span>
           <b className="text-emerald-600 dark:text-emerald-400">Total</b>: ve, crea, edita y elimina
         </span>

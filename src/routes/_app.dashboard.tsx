@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardList, Hand, Loader2, Plus, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { MiDia } from "@/components/dashboard/MiDia";
+import { Descifrado, Odometro } from "@/components/Vivo";
 
 export const Route = createFileRoute("/_app/dashboard")({
   ssr: false,
@@ -35,14 +36,6 @@ type TareaLite = {
   vence_el?: string | null;
   asignado_a?: string | null;
 };
-
-function hoyLabel() {
-  return new Date().toLocaleDateString("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-}
 
 function prettyName(raw?: string | null) {
   const first = (raw ?? "").trim().split(/\s+/)[0] || "equipo";
@@ -122,23 +115,23 @@ function PulsoArea({ data, loading }: { data?: { abiertas: number; sinAsignar: n
           </Link>
         )}
       </div>
-      <div className="grid grid-cols-2 divide-border/60 sm:grid-cols-3 xl:grid-cols-6 [&>*]:border-border/60 [&>*]:border-b xl:[&>*]:border-b-0 [&>*:not(:last-child)]:border-r">
+      <div className={cn("grid grid-cols-2 gap-px bg-border", celdas.length === 6 ? "sm:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-4")}>
         {celdas.map((c) => (
-          <Link key={c.label} to={c.to} search={c.search as never} className="group px-4 py-3 transition-colors hover:bg-primary/5">
+          <Link key={c.label} to={c.to} search={c.search as never} className="group bg-card px-4 py-3.5 transition-colors hover:bg-accent">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="led" data-tone={c.tono} data-pulse={c.tono === "crit"} />
               {c.label}
             </p>
             <p
               className={cn(
-                "num mt-0.5 text-2xl font-semibold tracking-tight",
+                "mt-0.5 text-[1.75rem] font-bold leading-tight tracking-[-0.04em]",
                 c.tono === "crit" && "text-crit",
                 c.tono === "warn" && "text-[color-mix(in_oklab,var(--warn),var(--foreground)_20%)]",
               )}
             >
-              {loading ? <span className="skeleton inline-block h-6 w-10 align-middle" /> : <CountUp value={c.valor} />}
+              {loading ? <span className="skeleton inline-block h-6 w-10 align-middle" /> : <Odometro valor={c.valor} />}
             </p>
-            <p className="text-[11.5px] leading-snug text-muted-foreground">{c.detalle}</p>
+            <p className="text-xs leading-snug text-muted-foreground">{c.detalle}</p>
           </Link>
         ))}
       </div>
@@ -171,7 +164,7 @@ function ParaAtender() {
       <PanelHeader
         icon={AlertTriangle}
         title="Para atender en el área"
-        action={alertas.length ? <span className="num rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{alertas.length}</span> : null}
+        action={alertas.length ? <span className="num rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{alertas.length}</span> : null}
       />
       {isLoading ? (
         <div className="space-y-2 p-4">
@@ -190,7 +183,7 @@ function ParaAtender() {
               <Link to={a.link} className="group flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-primary/5">
                 <span className="mt-1.5 led" data-tone={a.tono} data-pulse={a.tono === "crit"} />
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block text-[13.5px] font-medium", a.tono === "crit" && "text-crit")}>{a.titulo}</span>
+                  <span className={cn("block text-2sm font-medium", a.tono === "crit" && "text-crit")}>{a.titulo}</span>
                   <span className="block text-xs leading-relaxed text-muted-foreground">{a.cuerpo}</span>
                 </span>
                 <ArrowRight className="mt-1 size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
@@ -206,7 +199,6 @@ function ParaAtender() {
 function Dashboard() {
   const { user, profile, can } = useAuth();
   const nombre = prettyName(profile?.full_name);
-  const fecha = hoyLabel().charAt(0).toUpperCase() + hoyLabel().slice(1);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["dashboard", user?.id],
@@ -251,8 +243,7 @@ function Dashboard() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={fecha}
-        title={`${saludo}, ${nombre}`}
+        title={<Descifrado texto={`${saludo}, ${nombre}`} ms={500} />}
         description="Arriba lo tuyo; abajo, cómo está el área y qué hay que atender."
         action={
           <div className="flex items-center gap-2">
@@ -283,9 +274,10 @@ function Dashboard() {
 
       <PulsoArea data={data} loading={isLoading} />
 
-      <ParaAtender />
-
-      {can("tareas", "view") && <TicketsInicio tickets={data?.tickets ?? []} loading={isLoading} />}
+      <div className={cn("grid gap-5", can("tareas", "view") && "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]")}>
+        {can("tareas", "view") && <TicketsInicio tickets={data?.tickets ?? []} loading={isLoading} />}
+        <ParaAtender />
+      </div>
     </div>
   );
 }
@@ -296,31 +288,6 @@ function saludoSegunHora(date = new Date()) {
   if (h < 13) return "Buen día";
   if (h < 20) return "Buenas tardes";
   return "Buenas noches";
-}
-
-/** Número que cuenta desde 0 hasta el valor (respeta "reducir movimiento"). */
-function CountUp({ value, duration = 700 }: { value: number; duration?: number }) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value);
-      return;
-    }
-    const start = performance.now();
-    const initial = from.current;
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setShown(Math.round(initial + (value - initial) * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else from.current = value;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, duration]);
-  return <>{shown}</>;
 }
 
 function PanelHeader({
@@ -334,7 +301,7 @@ function PanelHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
-      <p className="flex items-center gap-2 text-[13px] font-semibold">
+      <p className="flex items-center gap-2 text-2sm font-semibold">
         <Icon className="size-4 text-primary" />
         {title}
       </p>
@@ -386,7 +353,7 @@ function TicketsInicio({ tickets, loading }: { tickets: TareaLite[]; loading: bo
   return (
     <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5">
-        <p className="flex items-center gap-2 text-[13px] font-semibold">
+        <p className="flex items-center gap-2 text-2sm font-semibold">
           <ClipboardList className="size-4 text-primary" /> Tickets
         </p>
         <div className="ml-auto flex gap-1 rounded-lg bg-muted/60 p-0.5">
@@ -412,7 +379,7 @@ function TicketsInicio({ tickets, loading }: { tickets: TareaLite[]; loading: bo
           ))}
         </div>
       ) : lista.length === 0 ? (
-        <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">
+        <p className="px-4 py-8 text-center text-2sm text-muted-foreground">
           {actual === "sin-asignar" ? "No hay tickets esperando: todos tienen a alguien." : actual === "mios" ? "No tenés tickets asignados." : "Cola vacía: no hay tickets abiertos."}
         </p>
       ) : (
@@ -423,8 +390,8 @@ function TicketsInicio({ tickets, loading }: { tickets: TareaLite[]; loading: bo
               <li key={t.id} className="flex items-start gap-2.5 px-4 py-2.5 transition-colors hover:bg-primary/5">
                 <span className="led mt-1.5 shrink-0" data-tone={PRIORIDAD_DOT[(t.prioridad ?? "").toLowerCase()]} />
                 <Link to="/tareas" search={{ ticket: t.id } as never} className="min-w-0 flex-1">
-                  <span className="block text-[13.5px] leading-snug">{t.titulo}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-muted-foreground">
+                  <span className="block text-2sm leading-snug">{t.titulo}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                     {t.numero && <span className="num">#{t.numero}</span>}
                     {t.prioridad && <span className="capitalize">{t.prioridad}</span>}
                     {vencido && <span className="rounded-full bg-crit/12 px-1.5 font-medium text-crit">Vencido {format(new Date(String(t.vence_el).slice(0, 10) + "T12:00"), "dd/MM")}</span>}

@@ -1,126 +1,307 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { quieto } from "@/lib/movimiento";
 import { cn } from "@/lib/utils";
 
-export type Momento = "madrugada" | "amanecer" | "dia" | "atardecer" | "noche";
+/*
+ * Escena del ingreso: el cielo cambia con la hora de forma continua y el sol o la luna van por su arco.
+ * Se puede jugar con ella: el sol y la luna se arrastran para adelantar la hora, las estrellas cerca del
+ * mouse se conectan como una red, tocar el cielo suelta una estrella fugaz (o pájaros) y al escribir se
+ * prenden ventanas en los edificios.
+ */
 
-export function momentoDelDia(h: number): Momento {
-  if (h < 6) return "madrugada";
-  if (h < 9) return "amanecer";
-  if (h < 18) return "dia";
-  if (h < 20) return "atardecer";
-  return "noche";
+/** Colores del cielo (arriba, medio, abajo) en horas clave; entre una y otra se mezclan. */
+const CIELOS: [number, [string, string, string]][] = [
+  [0, ["#070b1a", "#0e1631", "#1c2750"]],
+  [5, ["#0a1024", "#1a2146", "#3a3566"]],
+  [6.6, ["#2b3166", "#7d4f7b", "#e0986a"]],
+  [8.5, ["#8fbdec", "#c4ddf5", "#f1f6fc"]],
+  [16.8, ["#86b7ea", "#bfdaf4", "#f0f5fb"]],
+  [19, ["#262250", "#713a6c", "#d97f58"]],
+  [20.6, ["#0c1230", "#1b2450", "#3b3a72"]],
+  [24, ["#070b1a", "#0e1631", "#1c2750"]],
+];
+
+const ESCENAS: Record<string, number> = { madrugada: 3, amanecer: 6.6, dia: 12, atardecer: 19, noche: 22 };
+
+/** Con `?escena=noche` se puede ver cada momento sin esperar la hora. */
+export function escenaForzada(): number | null {
+  if (typeof window === "undefined") return null;
+  return ESCENAS[new URLSearchParams(window.location.search).get("escena") ?? ""] ?? null;
 }
 
-/** Cielo de cada momento: arriba → abajo. Suaves para que el texto se lea en tema claro y oscuro. */
-const CIELO: Record<Momento, [string, string, string]> = {
-  madrugada: ["#070b1a", "#0e1631", "#1a2346"],
-  amanecer: ["#3b3f78", "#c76b7e", "#f6b26b"],
-  dia: ["#5fb3e8", "#9fd3f2", "#e3f3fb"],
-  atardecer: ["#3a2a5e", "#b4527a", "#f39a5b"],
-  noche: ["#0a1024", "#142044", "#26315c"],
+/** Con cielo oscuro el ingreso se ve en tema oscuro para que todo se lea. */
+export const cieloOscuro = (h: number) => h < 7.4 || h >= 17.9;
+
+const mezclar = (a: string, b: string, t: number) => {
+  const c = (x: string, i: number) => parseInt(x.slice(1 + i * 2, 3 + i * 2), 16);
+  return `rgb(${[0, 1, 2].map((i) => Math.round(c(a, i) + (c(b, i) - c(a, i)) * t)).join(" ")})`;
 };
 
-// Estrellas fijas (posiciones pseudoaleatorias estables entre renders).
-function estrellas(n: number) {
-  let s = 7;
-  const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  return Array.from({ length: n }, () => ({ x: r() * 100, y: r() * 62, t: 0.6 + r() * 1.6, d: r() * 4, o: 0.35 + r() * 0.65 }));
+function colores(h: number) {
+  const i = Math.max(1, CIELOS.findIndex(([x]) => x >= h));
+  const [h0, a] = CIELOS[i - 1];
+  const [h1, b] = CIELOS[i];
+  const t = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
+  return a.map((x, k) => mezclar(x, b[k], t));
 }
 
-/** Momento del día actual (se revisa cada minuto). Con ?escena=noche se puede ver cada uno sin esperar la hora. */
-export function useMomento(): Momento | null {
-  const [hora, setHora] = useState<number | null>(null);
+/** Lugar en el cielo (en %) según cuánto recorrió de su arco (0 sale, 1 se pone). */
+const arco = (t: number) => ({ left: `${4 + 92 * t}%`, top: `${80 - 70 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.42)}%` });
+
+// Serie pseudoaleatoria fija: la misma ciudad y las mismas estrellas en cada visita.
+function serie(semilla: number) {
+  let s = semilla;
+  return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+}
+
+type Edificio = { x: number; w: number; h: number; antena: boolean };
+function ciudad(semilla: number, minimo: number, maximo: number) {
+  const r = serie(semilla);
+  const e: Edificio[] = [];
+  for (let x = -20; x < 1620; ) {
+    const w = 46 + Math.floor(r() * 5) * 14;
+    e.push({ x, w, h: minimo + r() * (maximo - minimo), antena: r() > 0.78 });
+    x += w + (r() > 0.7 ? 10 : 2);
+  }
+  return e;
+}
+const FONDO = ciudad(11, 70, 150);
+const FRENTE = ciudad(5, 34, 104);
+const VENTANAS = (() => {
+  const r = serie(3);
+  return FRENTE.flatMap((e) => {
+    const v: { x: number; y: number; prendida: boolean }[] = [];
+    for (let x = e.x + 8; x < e.x + e.w - 9; x += 14) for (let y = 200 - e.h + 10; y < 186; y += 15) v.push({ x, y, prendida: r() > 0.72 });
+    return v;
+  });
+})();
+
+/** Estrellas en un canvas: titilan y las que están cerca del mouse se unen como nodos de una red. */
+const Estrellas = memo(function Estrellas({ visible }: { visible: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const f = () => setHora(new Date().getHours());
-    f();
-    const id = window.setInterval(f, 60_000);
+    const c = ref.current;
+    const g = c?.getContext("2d");
+    if (!c || !g || !visible) return;
+    const r = serie(7);
+    const puntos = Array.from({ length: 110 }, () => ({ x: r(), y: r() * 0.74, t: 0.5 + r() * 1.3, f: r() * 6.3, v: 0.6 + r() * 1.4 }));
+    const mouse = { x: -999, y: -999 };
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const medir = () => {
+      c.width = c.clientWidth * dpr;
+      c.height = c.clientHeight * dpr;
+    };
+    const seguir = (e: PointerEvent) => {
+      const b = c.getBoundingClientRect();
+      mouse.x = e.clientX - b.left;
+      mouse.y = e.clientY - b.top;
+    };
+    const calma = quieto();
+    let raf = 0;
+    const dibujar = (ms: number) => {
+      const w = c.clientWidth;
+      const h = c.clientHeight;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const cerca: { x: number; y: number; d: number }[] = [];
+      for (const p of puntos) {
+        const x = p.x * w;
+        const y = p.y * h;
+        const d = Math.hypot(x - mouse.x, y - mouse.y);
+        const luz = Math.max(0, 1 - d / 190);
+        if (luz > 0) cerca.push({ x, y, d });
+        g.globalAlpha = Math.min(1, 0.45 + 0.4 * Math.sin((ms / 1000) * p.v + p.f) + luz);
+        g.fillStyle = luz > 0 ? "#cfe0ff" : "#fff";
+        g.beginPath();
+        g.arc(x, y, p.t + luz * 1.4, 0, 6.3);
+        g.fill();
+      }
+      g.strokeStyle = "#a9c6ff";
+      g.lineWidth = 1;
+      for (let i = 0; i < cerca.length; i++) {
+        const a = cerca[i];
+        g.globalAlpha = 0.5 * (1 - a.d / 190);
+        g.beginPath();
+        g.moveTo(mouse.x, mouse.y);
+        g.lineTo(a.x, a.y);
+        g.stroke();
+        for (let k = i + 1; k < cerca.length; k++) {
+          const b = cerca[k];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d > 130) continue;
+          g.globalAlpha = 0.35 * (1 - d / 130);
+          g.beginPath();
+          g.moveTo(a.x, a.y);
+          g.lineTo(b.x, b.y);
+          g.stroke();
+        }
+      }
+      if (!calma) raf = requestAnimationFrame(dibujar);
+    };
+    medir();
+    raf = requestAnimationFrame(dibujar);
+    window.addEventListener("resize", medir);
+    if (!calma) window.addEventListener("pointermove", seguir, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", medir);
+      window.removeEventListener("pointermove", seguir);
+    };
+  }, [visible]);
+  return <canvas ref={ref} className={cn("absolute inset-0 size-full transition-opacity duration-700", visible ? "opacity-100" : "opacity-0")} />;
+});
+
+/** Edificios en el horizonte. De noche hay ventanas prendidas que cambian solas; `pulso` prende o apaga algunas. */
+const Ciudad = memo(function Ciudad({ noche, pulso }: { noche: boolean; pulso: number }) {
+  const [luces, setLuces] = useState(() => VENTANAS.map((v) => v.prendida));
+  const cambiar = (n: number, prender?: boolean) =>
+    setLuces((l) => {
+      const s = [...l];
+      for (let i = 0; i < n; i++) {
+        const k = Math.floor(Math.random() * s.length);
+        s[k] = prender ?? !s[k];
+      }
+      return s;
+    });
+  useEffect(() => {
+    if (quieto()) return;
+    const id = window.setInterval(() => cambiar(2), 1600);
     return () => window.clearInterval(id);
   }, []);
-  if (hora === null) return null;
-  const forzado = new URLSearchParams(window.location.search).get("escena") as Momento | null;
-  return forzado && forzado in CIELO ? forzado : momentoDelDia(hora);
-}
+  useEffect(() => {
+    if (pulso) cambiar(7, true);
+  }, [pulso]);
+  return (
+    <svg className="absolute inset-x-0 bottom-0 h-40 w-full sm:h-52" viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice">
+      <g className="escena-capa" style={{ "--f": 8, fill: noche ? "#141c3a" : "#a9c6e8" } as CSSProperties}>
+        {FONDO.map((e) => (
+          <rect key={e.x} x={e.x} y={200 - e.h} width={e.w} height={e.h + 20} />
+        ))}
+      </g>
+      <g className="escena-capa" style={{ "--f": 16 } as CSSProperties}>
+        <g style={{ fill: noche ? "#0a1022" : "#7fa5d3" }}>
+          {FRENTE.map((e) => (
+            <g key={e.x}>
+              <rect x={e.x} y={200 - e.h} width={e.w} height={e.h + 20} />
+              {e.antena && <rect x={e.x + e.w / 2 - 1} y={200 - e.h - 24} width={2} height={24} />}
+              {e.antena && <circle className="escena-baliza" cx={e.x + e.w / 2} cy={200 - e.h - 25} r={2.6} fill={noche ? "#ff8a83" : "#b8222a"} />}
+            </g>
+          ))}
+        </g>
+        {VENTANAS.map((v, i) => (
+          <rect key={i} className="escena-ventana" x={v.x} y={v.y} width={6} height={7} rx={1} fill={noche ? "#ffd58a" : "#ffffff"} fillOpacity={luces[i] ? (noche ? 0.9 : 0.75) : noche ? 0.07 : 0.2} />
+        ))}
+      </g>
+    </svg>
+  );
+});
 
-/** Con cielo oscuro (noche, madrugada, atardecer) el ingreso se ve en tema oscuro para que todo se lea. */
-export const cieloOscuro = (m: Momento | null) => m === "noche" || m === "madrugada" || m === "atardecer";
+type Chispa = { id: number; x: number; y: number; noche: boolean };
 
-/** Escena animada de fondo según la hora: sol que sale o se pone, nubes de día, luna y estrellas de noche. */
-export function EscenaHora({ momento: m, className }: { momento: Momento | null; className?: string }) {
-  const lista = useMemo(() => estrellas(70), []);
-  if (!m) return null;
-  const [a, b, c] = CIELO[m];
-  const nocturno = m === "noche" || m === "madrugada";
+export function EscenaHora({ hora: h, pulso, onArrastrar, onSoltar }: { hora: number; pulso: number; onArrastrar: (h: number) => void; onSoltar: () => void }) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const [chispas, setChispas] = useState<Chispa[]>([]);
+  const noche = h < 6.2 || h >= 19.2;
+  const oscuro = cieloOscuro(h);
+  const [a, b, c] = useMemo(() => colores(h), [h]);
+  const sol = (h - 5.6) / (20 - 5.6);
+  const luna = ((h - 18.6 + 24) % 24) / 12.2;
+
+  // Las capas se corren apenas según dónde está el mouse (más las de adelante): da profundidad.
+  useEffect(() => {
+    if (quieto() || !window.matchMedia("(hover: hover)").matches) return;
+    let raf = 0;
+    const f = (e: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raiz.current?.style.setProperty("--mx", String((e.clientX / window.innerWidth) * 2 - 1));
+        raiz.current?.style.setProperty("--my", String((e.clientY / window.innerHeight) * 2 - 1));
+      });
+    };
+    window.addEventListener("pointermove", f, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", f);
+    };
+  }, []);
+
+  const tomar = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX;
+    const mover = (ev: PointerEvent) => onArrastrar((((h + ((ev.clientX - x0) / window.innerWidth) * 16) % 24) + 24) % 24);
+    const fin = () => {
+      window.removeEventListener("pointermove", mover);
+      window.removeEventListener("pointerup", fin);
+      window.removeEventListener("pointercancel", fin);
+      onSoltar();
+    };
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", fin);
+    window.addEventListener("pointercancel", fin);
+  };
+
+  const tocarCielo = (e: React.PointerEvent) => {
+    if (quieto()) return;
+    const nueva = { id: Date.now(), x: e.clientX, y: e.clientY, noche: oscuro };
+    setChispas((l) => [...l.slice(-5), nueva]);
+    window.setTimeout(() => setChispas((l) => l.filter((x) => x.id !== nueva.id)), 2700);
+  };
 
   return (
-    <div aria-hidden className={cn("escena pointer-events-none absolute inset-0 overflow-hidden", className)} data-momento={m}>
-      <div className="absolute inset-0 transition-colors duration-1000" style={{ background: `linear-gradient(180deg, ${a} 0%, ${b} 55%, ${c} 100%)` }} />
+    <div ref={raiz} aria-hidden className="escena absolute inset-0 select-none overflow-hidden" onPointerDown={tocarCielo} style={{ background: `linear-gradient(180deg, ${a} 0%, ${b} 58%, ${c} 100%)` }}>
+      <Estrellas visible={noche} />
 
-      {nocturno && (
-        <>
-          {lista.map((e, i) => (
-            <span
-              key={i}
-              className="escena-estrella absolute rounded-full bg-white"
-              style={{ left: `${e.x}%`, top: `${e.y}%`, width: e.t, height: e.t, opacity: e.o, animationDelay: `${e.d}s`, animationDuration: `${2.5 + e.d}s` }}
-            />
-          ))}
-          <span className="escena-fugaz absolute h-px w-28 bg-gradient-to-r from-white to-transparent" style={{ top: "14%", left: "70%" }} />
-          <span className="escena-fugaz absolute h-px w-20 bg-gradient-to-r from-white to-transparent" style={{ top: "28%", left: "40%", animationDelay: "7s" }} />
-          {/* Luna con su cuarto en sombra y un halo que respira */}
-          <div className="escena-luna absolute right-[12%] top-[12%] size-20 sm:size-28">
-            <div className="absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(255,250,220,0.28),transparent_65%)] escena-halo" />
+      {luna > 0 && luna < 1 && (
+        <div className="escena-capa absolute inset-0" style={{ "--f": 5, opacity: Math.min(1, luna * 9, (1 - luna) * 9) } as CSSProperties}>
+          <div className="escena-astro absolute size-16 -translate-x-1/2 -translate-y-1/2 opacity-50 sm:size-24 lg:opacity-100" style={arco(luna)} onPointerDown={tomar} title="Arrastrame">
+            <div className="escena-halo absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(255,250,220,0.26),transparent_65%)]" />
             <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_35%_35%,#fffbe8,#e9e2c3_60%,#cfc6a0)] shadow-[0_0_40px_rgba(255,248,214,0.35)]" />
             <div className="absolute left-[22%] top-[30%] size-[18%] rounded-full bg-black/10" />
             <div className="absolute left-[55%] top-[55%] size-[12%] rounded-full bg-black/10" />
             <div className="absolute left-[48%] top-[22%] size-[9%] rounded-full bg-black/10" />
           </div>
-        </>
-      )}
-
-      {m === "dia" && (
-        <div className="absolute right-[10%] top-[8%] size-24 sm:size-32">
-          <div className="escena-rayos absolute -inset-10 rounded-full bg-[repeating-conic-gradient(rgba(255,236,150,0.32)_0deg_8deg,transparent_8deg_24deg)] [mask-image:radial-gradient(circle,black_30%,transparent_70%)]" />
-          <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_40%_40%,#fffbe0,#ffd65a_55%,#ffb534)] shadow-[0_0_80px_rgba(255,210,90,0.7)] escena-halo" />
         </div>
       )}
 
-      {(m === "amanecer" || m === "atardecer") && (
-        <div className={cn("absolute left-1/2 size-40 -translate-x-1/2 sm:size-56", m === "amanecer" ? "escena-sale" : "escena-pone")} style={{ bottom: "-4rem" }}>
-          <div className="absolute -inset-16 rounded-full bg-[radial-gradient(circle,rgba(255,190,110,0.45),transparent_65%)] escena-halo" />
-          <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_40%,#fff1c9,#ffb36b_55%,#f2785a)]" />
+      {sol > 0 && sol < 1 && (
+        <div className="escena-capa absolute inset-0" style={{ "--f": 5 } as CSSProperties}>
+          <div className="escena-astro absolute size-20 -translate-x-1/2 -translate-y-1/2 sm:size-28" style={arco(sol)} onPointerDown={tomar} title="Arrastrame">
+            <div className="escena-rayos pointer-events-none absolute -inset-12 rounded-full bg-[repeating-conic-gradient(rgba(255,240,170,0.4)_0deg_8deg,transparent_8deg_24deg)] [mask-image:radial-gradient(circle,black_30%,transparent_70%)]" />
+            <div className={cn("escena-halo absolute inset-0 rounded-full", oscuro ? "bg-[radial-gradient(circle_at_50%_40%,#ffe9b8,#ffae66_55%,#ee7352)] shadow-[0_0_110px_rgba(255,150,90,0.75)]" : "bg-[radial-gradient(circle_at_40%_40%,#fffbe0,#ffd65a_55%,#ffbf3d)] shadow-[0_0_80px_rgba(255,215,110,0.8)]")} />
+          </div>
         </div>
       )}
 
-      {!nocturno && (
-        <>
-          <Nube className="escena-nube top-[18%] w-56 opacity-80" style={{ animationDuration: "75s" }} />
-          <Nube className="escena-nube top-[34%] w-40 opacity-60" style={{ animationDuration: "95s", animationDelay: "-40s" }} />
-          <Nube className="escena-nube top-[10%] w-32 opacity-50" style={{ animationDuration: "120s", animationDelay: "-80s" }} />
-        </>
+      {!noche && (
+        <div className="escena-capa pointer-events-none absolute inset-0" style={{ "--f": 22 } as CSSProperties}>
+          <Nube className="top-[16%] w-60 opacity-85" s={80} d={-20} oscuro={oscuro} />
+          <Nube className="top-[36%] w-40 opacity-60" s={105} d={-60} oscuro={oscuro} />
+          <Nube className="top-[9%] w-32 opacity-50" s={130} d={-95} oscuro={oscuro} />
+          <Nube className="top-[58%] w-72 opacity-45" s={95} d={-5} oscuro={oscuro} />
+        </div>
       )}
 
-      {(m === "amanecer" || m === "dia") && (
-        <svg className="escena-pajaros absolute left-0 top-[24%] w-16 text-slate-700/50" viewBox="0 0 60 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-          <path d="M2 10 q5 -6 10 0 q5 -6 10 0" />
-          <path d="M30 4 q4 -5 8 0 q4 -5 8 0" />
-        </svg>
+      <Ciudad noche={oscuro} pulso={pulso} />
+
+      {chispas.map((x) =>
+        x.noche ? (
+          <span key={x.id} className="escena-fugaz" style={{ left: x.x, top: x.y }} />
+        ) : (
+          [0, 1, 2, 3, 4].map((i) => (
+            <svg key={`${x.id}-${i}`} viewBox="0 0 22 12" fill="none" stroke="#24406e" strokeWidth="2" strokeLinecap="round" className="escena-ave" style={{ left: x.x, top: x.y, animationDelay: `${i * 70}ms`, "--vx": `${(i - 2) * 90 + 60}px`, "--vy": `${-170 - (i % 3) * 60}px` } as CSSProperties}>
+              <path d="M2 9q4.5-7 9 0 4.5-7 9 0" />
+            </svg>
+          ))
+        ),
       )}
-
-      {/* Horizonte: colinas suaves que unen la escena con el resto de la pantalla */}
-      <svg className="absolute inset-x-0 bottom-0 h-32 w-full sm:h-44" viewBox="0 0 1440 200" preserveAspectRatio="none">
-        <path d="M0 140 C 240 90 420 170 720 120 C 1000 75 1200 150 1440 110 L1440 200 L0 200 Z" fill={nocturno ? "#0b1226" : "rgba(30,60,80,0.18)"} />
-        <path d="M0 170 C 300 130 600 190 900 150 C 1150 120 1300 170 1440 150 L1440 200 L0 200 Z" fill={nocturno ? "#070c1c" : "rgba(30,60,80,0.26)"} />
-      </svg>
-
-      {/* Velo del tema para que el formulario se lea igual en claro y oscuro */}
-      <div className={cn("absolute inset-0", nocturno ? "bg-background/15" : "bg-background/35 dark:bg-background/50")} />
     </div>
   );
 }
 
-function Nube({ className, style }: { className?: string; style?: CSSProperties }) {
+function Nube({ className, s, d, oscuro }: { className?: string; s: number; d: number; oscuro: boolean }) {
   return (
-    <svg className={cn("absolute -left-64", className)} style={style} viewBox="0 0 200 70" fill="white">
+    <svg className={cn("escena-nube absolute -left-72", className)} style={{ animationDuration: `${s}s`, animationDelay: `${d}s` }} viewBox="0 0 200 70" fill={oscuro ? "#f3c1b4" : "white"}>
       <ellipse cx="60" cy="45" rx="45" ry="22" />
       <ellipse cx="100" cy="32" rx="38" ry="28" />
       <ellipse cx="140" cy="46" rx="42" ry="20" />

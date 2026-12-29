@@ -259,14 +259,14 @@ export function FichaActivo({
       )}
 
       <Tabs defaultValue="resumen" className="flex-1 p-4">
-        <TabsList className="grid w-full grid-cols-6 [&>button]:px-1 [&>button]:text-[12px]">
+        <TabsList className="grid w-full grid-cols-6 [&>button]:px-1 [&>button]:text-xs">
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
           <TabsTrigger value="historial">Historial</TabsTrigger>
           <TabsTrigger value="tickets">
-            Tickets{(tickets.data?.length ?? 0) > 0 && <span className="num ml-1 text-[10px] opacity-70">{tickets.data?.length}</span>}
+            Tickets{(tickets.data?.length ?? 0) > 0 && <span className="num ml-1 text-2xs opacity-70">{tickets.data?.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="reparaciones">
-            Reparac.{(reparaciones.data?.length ?? 0) > 0 && <span className="num ml-1 text-[10px] opacity-70">{reparaciones.data?.length}</span>}
+            Reparac.{(reparaciones.data?.length ?? 0) > 0 && <span className="num ml-1 text-2xs opacity-70">{reparaciones.data?.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="asignaciones">Asignac.</TabsTrigger>
           <TabsTrigger value="archivos">Archivos</TabsTrigger>
@@ -320,7 +320,7 @@ export function FichaActivo({
           </Bloque>
           {item.notas && (
             <Bloque titulo="Notas">
-              <p className="col-span-2 whitespace-pre-line text-[13px] text-muted-foreground">{item.notas}</p>
+              <p className="col-span-2 whitespace-pre-line text-2sm text-muted-foreground">{item.notas}</p>
             </Bloque>
           )}
           <div className="flex items-center gap-4 rounded-xl border border-border bg-muted/30 p-4">
@@ -365,8 +365,8 @@ export function FichaActivo({
                 >
                   <span className="led" data-tone={["resuelto", "cerrado"].includes(t.estado) ? "ok" : t.estado === "cancelado" ? undefined : "warn"} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{t.titulo}</span>
-                    <span className="num block text-[11px] text-muted-foreground">
+                    <span className="block truncate text-2sm font-medium">{t.titulo}</span>
+                    <span className="num block text-2xs text-muted-foreground">
                       TK-{t.numero} · {new Date(t.created_at).toLocaleDateString("es-AR")} · {t.estado.replace("_", " ")}
                     </span>
                   </span>
@@ -395,7 +395,7 @@ export function FichaActivo({
               {(a.notas || a.notas_devolucion) && (
                 <p className="mt-1 text-xs text-muted-foreground">{[a.notas, a.notas_devolucion && `Devolución: ${a.notas_devolucion}`].filter(Boolean).join(" · ")}</p>
               )}
-              {a.actor_nombre && <p className="mt-1 text-[11px] text-muted-foreground/80">Registrado por {a.actor_nombre}</p>}
+              {a.actor_nombre && <p className="mt-1 text-2xs text-muted-foreground/80">Registrado por {a.actor_nombre}</p>}
             </div>
           ))}
         </TabsContent>
@@ -437,7 +437,7 @@ function Preventivo({ item, canEdit, onChanged }: { item: Activo; canEdit: boole
       {editando ? (
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div className="space-y-1">
-            <p className="text-[11px] text-muted-foreground">Cada</p>
+            <p className="text-2xs text-muted-foreground">Cada</p>
             <select value={cada} onChange={(e) => setCada(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
               <option value="">Sin plan</option>
               {[1, 2, 3, 4, 6, 12, 24].map((m) => (
@@ -448,7 +448,7 @@ function Preventivo({ item, canEdit, onChanged }: { item: Activo; canEdit: boole
             </select>
           </div>
           <div className="space-y-1">
-            <p className="text-[11px] text-muted-foreground">Próximo</p>
+            <p className="text-2xs text-muted-foreground">Próximo</p>
             <input type="date" value={proximo} onChange={(e) => setProximo(e.target.value)} disabled={!cada} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm [color-scheme:light] dark:[color-scheme:dark]" />
           </div>
           <div className="flex gap-1.5">
@@ -464,7 +464,7 @@ function Preventivo({ item, canEdit, onChanged }: { item: Activo; canEdit: boole
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <Dato label="Frecuencia" value={item.mant_cada_meses === 1 ? "Cada mes" : `Cada ${item.mant_cada_meses} meses`} />
           <Dato label="Próximo" value={item.mant_proximo ? formatFecha(item.mant_proximo) : "Sin fecha"} />
-          <p className="col-span-2 text-[11px] text-muted-foreground">Al registrar un mantenimiento terminado, la próxima fecha se corre sola.</p>
+          <p className="col-span-2 text-2xs text-muted-foreground">Al registrar un mantenimiento terminado, la próxima fecha se corre sola.</p>
         </dl>
       ) : (
         <p className="text-sm text-muted-foreground">Sin plan. Programalo para que avise cuando toque limpiar o revisar el equipo.</p>
@@ -486,7 +486,7 @@ function Dato({ label, value, mono, copy, wide }: { label: string; value?: strin
   const vacio = value === null || value === undefined || value === "";
   return (
     <div className={cn("min-w-0", wide && "col-span-2")}>
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dt className="text-2xs text-muted-foreground">{label}</dt>
       <dd className={cn("mt-0.5 flex items-center gap-1 font-medium", mono && "num", vacio && "font-normal text-muted-foreground/60")}>
         <span className="truncate">{vacio ? "—" : value}</span>
         {copy && !vacio && (
@@ -508,7 +508,7 @@ function Dato({ label, value, mono, copy, wide }: { label: string; value?: strin
 }
 
 function Vacio({ texto }: { texto: string }) {
-  return <p className="rounded-xl border border-dashed border-border py-8 text-center text-[13px] text-muted-foreground">{texto}</p>;
+  return <p className="rounded-xl border border-dashed border-border py-8 text-center text-2sm text-muted-foreground">{texto}</p>;
 }
 
 function ReparacionCard({ r, item, canEdit, onDone }: { r: Reparacion; item: Activo; canEdit: boolean; onDone: () => void }) {
@@ -530,8 +530,8 @@ function ReparacionCard({ r, item, canEdit, onDone }: { r: Reparacion; item: Act
         {formatFecha(r.fecha_inicio)} → {r.fecha_fin ? formatFecha(r.fecha_fin) : "en curso"}
         {r.costo != null && r.costo !== "" ? ` · ${moneda(r.costo)}` : ""}
       </p>
-      {r.detalle && <p className="mt-1.5 text-[13px] text-muted-foreground">{r.detalle}</p>}
-      {r.resultado && <p className="mt-1 text-[13px]"><span className="text-muted-foreground">Resultado:</span> {r.resultado}</p>}
+      {r.detalle && <p className="mt-1.5 text-2sm text-muted-foreground">{r.detalle}</p>}
+      {r.resultado && <p className="mt-1 text-2sm"><span className="text-muted-foreground">Resultado:</span> {r.resultado}</p>}
       {!r.fecha_fin && canEdit && (
         cerrando ? (
           <div className="mt-2 flex gap-2">
@@ -591,9 +591,9 @@ function Timeline({ item, controles, reparaciones, asignaciones }: { item: Activ
           <span className={cn("absolute -left-[37px] grid size-7 place-items-center rounded-full ring-4 ring-background", color[e.tono])}>
             <e.icono className="size-3.5" />
           </span>
-          <p className="text-[13px] font-medium">{e.titulo}</p>
+          <p className="text-2sm font-medium">{e.titulo}</p>
           {e.detalle && <p className="text-xs text-muted-foreground">{e.detalle}</p>}
-          <p className="num mt-0.5 text-[11px] text-muted-foreground/80">
+          <p className="num mt-0.5 text-2xs text-muted-foreground/80">
             {fechaHora(e.fecha)}
             {e.quien ? ` · ${e.quien}` : ""}
           </p>

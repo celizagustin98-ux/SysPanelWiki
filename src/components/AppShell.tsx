@@ -1,22 +1,19 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   Boxes,
   BriefcaseBusiness,
   CalendarClock,
-  ChevronRight,
   LayoutDashboard,
   LogOut,
   UserRound,
-  Moon,
   ChevronLeft,
   Printer,
   ScanLine,
   Settings2,
   ShieldCheck,
-  Sun,
   Ticket,
   CircleHelp,
 } from "lucide-react";
@@ -34,9 +31,9 @@ import { leerQr, marcarQrDesbloqueado } from "@/lib/qr";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api/client";
-import { getMarca, useMarca } from "@/lib/brand";
+import { getMarca } from "@/lib/brand";
 import { useAuth, type Modulo } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
+import { BotonTema, Odometro } from "@/components/Vivo";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -142,7 +139,7 @@ function useMarcasMenu(): Record<string, MarcaMenu | undefined> {
   return marcas;
 }
 
-const TONO_MARCA = { crit: "bg-crit text-white", warn: "bg-warn text-black", info: "bg-primary text-primary-foreground" } as const;
+const TONO_MARCA = { crit: "bg-crit text-background", warn: "bg-warn text-background", info: "bg-primary text-primary-foreground" } as const;
 
 function MarcaNav({ marca, mini }: { marca?: MarcaMenu; mini?: boolean }) {
   if (!marca) return null;
@@ -154,7 +151,7 @@ function MarcaNav({ marca, mini }: { marca?: MarcaMenu; mini?: boolean }) {
       />
     );
   return (
-    <span title={marca.titulo} className={cn("num ml-auto grid min-w-[20px] place-items-center rounded-full px-1.5 text-[10.5px] font-bold leading-[18px]", TONO_MARCA[marca.tono])}>
+    <span title={marca.titulo} className={cn("num ml-auto grid min-w-[20px] place-items-center rounded-full px-1.5 text-2xs font-bold leading-[18px]", TONO_MARCA[marca.tono])}>
       {marca.texto}
     </span>
   );
@@ -162,8 +159,6 @@ function MarcaNav({ marca, mini }: { marca?: MarcaMenu; mini?: boolean }) {
 
 export function AppShell() {
   const { profile, role, signOut, user } = useAuth();
-  const marca = useMarca();
-  const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const nav = useVisibleNav();
@@ -240,9 +235,36 @@ export function AppShell() {
     contenidoRef.current?.scrollTo({ top: 0 });
   }, [pathname]);
 
+  // La barra de arriba muestra el nombre del módulo recién cuando el título ya no se ve (no se repite).
+  const [bajado, setBajado] = useState(false);
+
+  // En el celular la fila de módulos se corre hasta dejar a la vista el actual.
+  const navMovil = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const fila = navMovil.current;
+    const el = fila?.querySelector<HTMLElement>('[data-active="true"]');
+    if (fila && el) fila.scrollTo({ left: el.offsetLeft - (fila.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+  }, [pathname]);
+
+  // Fondo del ítem activo: se mide y se desliza de un módulo al otro.
+  const navRef = useRef<HTMLElement>(null);
+  const [pildora, setPildora] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const medir = () => {
+      const el = nav.querySelector<HTMLElement>('[data-active="true"]');
+      setPildora(el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [pathname, mini, nav.length]);
+
   return (
     <TooltipProvider delayDuration={150}>
-      <div className="flex h-[var(--av)] w-full max-w-[100vw] overflow-hidden bg-background">
+      <div className="flex h-[var(--av)] w-full max-w-[100vw] overflow-hidden bg-background md:bg-sidebar">
         {/* El botón redondo del borde contrae o expande el menú (Ctrl B). */}
         {superpuesto && !mini && (
           <button
@@ -256,7 +278,7 @@ export function AppShell() {
         <div className={cn("group/menu relative hidden h-[var(--av)] shrink-0 md:block", superpuesto && "z-50 w-[68px]")}>
           <aside
             className={cn(
-              "flex h-[var(--av)] flex-col overflow-hidden whitespace-nowrap border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+              "flex h-[var(--av)] flex-col overflow-hidden whitespace-nowrap bg-sidebar text-sidebar-foreground transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
               mini ? "w-[68px]" : "w-[248px]",
               superpuesto && "absolute inset-y-0 left-0",
               superpuesto && !mini && "shadow-2xl",
@@ -267,16 +289,18 @@ export function AppShell() {
             </div>
 
             <nav
+              ref={navRef}
               className={cn(
-                "mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                "relative mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                 mini && "px-2.5",
               )}
             >
+              {pildora && <span aria-hidden className="nav-pildora" style={{ transform: `translate(${pildora.x}px, ${pildora.y}px)`, width: pildora.w, height: pildora.h }} />}
               {groups.map(({ group, items }) => (
                 <div key={group} className="flex flex-col gap-0.5">
                   <p
                     className={cn(
-                      "mb-1 truncate px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/40",
+                      "mb-1 truncate px-2.5 text-2xs font-medium text-sidebar-mute",
                       mini ? "sr-only" : "aparece-tarde",
                     )}
                   >
@@ -292,13 +316,13 @@ export function AppShell() {
                           className={cn(
                             "ops-nav-item",
                             active
-                              ? "bg-sidebar-accent text-white"
-                              : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                              ? "font-semibold text-sidebar-accent-foreground"
+                              : "text-sidebar-mute hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground",
                             mini && "relative justify-center px-0",
                           )}
                         >
                           <item.icon
-                            className={cn("size-[17px] shrink-0", active ? "text-sidebar-primary" : "text-current")}
+                            className={cn("size-[17px] shrink-0", "text-current")}
                           />
                           <span className={cn("min-w-0 truncate", mini ? "sr-only" : "aparece-tarde")}>{item.label}</span>
                           <MarcaNav marca={marcas[item.to]} mini={mini} />
@@ -310,9 +334,9 @@ export function AppShell() {
               ))}
             </nav>
 
-            <div className={cn("shrink-0 border-t border-sidebar-border p-2.5", mini && "px-2")}>
+            <div className={cn("shrink-0 p-2.5", mini && "px-2")}>
               <div
-                className={cn("flex items-center gap-2.5 rounded-lg bg-white/[0.04] p-2", mini && "flex-col bg-transparent p-0")}
+                className={cn("flex items-center gap-2.5 rounded-xl bg-sidebar-foreground/[0.04] p-2", mini && "flex-col bg-transparent p-0")}
                 title={online ? `En línea${status.data?.version ? ` · ${status.data.version}` : ""}` : "Sin conexión con el servidor"}
               >
                 <MenuCuenta lado={mini ? "right" : "top"} alinear="start">
@@ -321,7 +345,7 @@ export function AppShell() {
                     aria-label="Mi cuenta: perfil, configuración, ayuda y salir"
                     className={cn("group flex min-w-0 items-center gap-2.5 rounded-md text-left", !mini && "flex-1")}
                   >
-                    <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-gradient-to-br from-sidebar-primary/35 to-sidebar-primary/10 font-mono text-[11px] font-semibold text-sidebar-primary ring-1 ring-sidebar-primary/25 transition group-hover:ring-sidebar-primary/60">
+                    <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-gradient-to-br from-sidebar-primary/35 to-sidebar-primary/10 font-mono text-2xs font-semibold text-sidebar-primary ring-1 ring-sidebar-primary/25 transition group-hover:ring-sidebar-primary/60">
                       {profile?.avatar_url ? (
                         <img src={profile.avatar_url} alt="" className="size-full rounded-md object-cover" />
                       ) : (
@@ -335,8 +359,8 @@ export function AppShell() {
                     </span>
                     {!mini && (
                       <span className="aparece-tarde min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-sidebar-foreground group-hover:text-white">{displayName}</span>
-                        <span className="block truncate text-[11px] text-sidebar-foreground/45">
+                        <span className="block truncate text-2sm font-medium text-sidebar-foreground group-hover:text-sidebar-primary">{displayName}</span>
+                        <span className="block text-2xs leading-snug text-sidebar-mute">
                           {roles.find((r) => r.clave === role)?.nombre ?? ROLE_LABEL[role ?? ""] ?? "—"} · {status.isLoading ? "verificando…" : online ? "en línea" : "sin conexión"}
                         </span>
                       </span>
@@ -344,8 +368,7 @@ export function AppShell() {
                   </button>
                 </MenuCuenta>
                 <div className={cn("flex shrink-0 gap-0.5", mini && "flex-col items-center")}>
-                  <SidebarIconButton label={theme === "dark" ? "Modo claro" : "Modo oscuro"} onClick={toggle} icon={theme === "dark" ? <Sun /> : <Moon />} />
-                  <SidebarIconButton label="Cerrar sesión" onClick={handleSignOut} icon={<LogOut />} className="hover:bg-red-500/10 hover:text-red-300" />
+                  <SidebarIconButton label="Cerrar sesión" onClick={handleSignOut} icon={<LogOut />} className="hover:bg-crit/10 hover:text-crit" />
                 </div>
               </div>
             </div>
@@ -364,7 +387,13 @@ export function AppShell() {
           </button>
         </div>
 
-        <div ref={contenidoRef} id="contenido" className="flex h-[var(--av)] min-w-0 max-w-full flex-1 flex-col overflow-y-auto overflow-x-clip">
+        {/* La "hoja": el contenido apoyado sobre el color del menú. */}
+        <div
+          ref={contenidoRef}
+          id="contenido"
+          onScroll={(e) => setBajado(e.currentTarget.scrollTop > 72)}
+          className="flex h-[var(--av)] min-w-0 max-w-full flex-1 flex-col overflow-y-auto overflow-x-clip bg-background md:my-2.5 md:mr-2.5 md:h-[calc(var(--av)-1.25rem)] md:rounded-[1.375rem] md:shadow-[var(--shadow-hoja)]"
+        >
           {/* Para teclado y lectores de pantalla: saltea el menú y va directo al contenido. */}
           <a
             href="#contenido-principal"
@@ -373,17 +402,20 @@ export function AppShell() {
             Saltar al contenido
           </a>
           {/* Barra superior escritorio */}
-          <header className="sticky top-0 z-30 hidden h-14 items-center gap-4 border-b border-border/70 bg-background/80 px-6 backdrop-blur-md md:flex lg:px-8">
-            <nav className="flex min-w-0 items-center gap-1.5 text-[13px]" aria-label="Ubicación">
-              <span className="text-muted-foreground">{current ? GROUP_LABEL[current.group] : marca.nombre}</span>
-              {current && (
-                <>
-                  <ChevronRight className="size-3.5 text-muted-foreground/50" />
-                  <span className="truncate font-medium">{current.label}</span>
-                </>
-              )}
-            </nav>
-            <div className="ml-auto flex items-center gap-3">
+          <header className={cn("sticky top-0 z-30 hidden h-14 shrink-0 items-center gap-4 border-b px-6 transition-colors duration-200 md:flex lg:px-7", bajado ? "border-border bg-background/90 backdrop-blur-md" : "border-transparent bg-background")}>
+            <button
+              type="button"
+              tabIndex={bajado ? 0 : -1}
+              aria-hidden={!bajado}
+              onClick={() => contenidoRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+              title="Volver arriba"
+              className={cn("min-w-0 truncate text-sm font-semibold tracking-tight transition-[opacity,transform] duration-300", bajado ? "opacity-100" : "pointer-events-none translate-y-2 opacity-0")}
+            >
+              {current?.label}
+            </button>
+            <div className="ml-auto flex items-center gap-2">
+              <LiveClock />
+              <BotonTema />
               <button
                 type="button"
                 onClick={() => setEscaner(true)}
@@ -394,19 +426,6 @@ export function AppShell() {
                 <ScanLine className="size-[18px]" />
               </button>
               <Notificaciones />
-              <LiveClock />
-              <MenuCuenta>
-                <button
-                  type="button"
-                  aria-label="Mi cuenta: perfil, configuración, ayuda y salir"
-                  className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-sm transition-colors hover:bg-muted"
-                >
-                  <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-primary/12 font-mono text-[11px] font-semibold text-primary ring-1 ring-primary/25">
-                    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="size-full object-cover" /> : initials}
-                  </span>
-                  <span className="hidden max-w-[10rem] truncate font-medium xl:inline">{displayName.split(" ")[0]}</span>
-                </button>
-              </MenuCuenta>
             </div>
           </header>
 
@@ -415,6 +434,7 @@ export function AppShell() {
             <div className="flex items-center justify-between gap-2 px-3 py-2.5">
               <BrandLockup tone="default" subtitle={current?.label} />
               <div className="flex shrink-0 items-center gap-0.5">
+                <BotonTema />
                 <Button size="icon" variant="ghost" className="size-9" onClick={() => setEscaner(true)} aria-label="Escanear QR">
                   <ScanLine className="size-4" />
                 </Button>
@@ -428,7 +448,7 @@ export function AppShell() {
                     {profile?.avatar_url ? (
                       <img src={profile.avatar_url} alt="" className="size-7 rounded-full object-cover" />
                     ) : (
-                      <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-mono text-[10px] font-semibold text-primary">
+                      <span className="grid size-7 place-items-center rounded-full bg-primary/12 font-mono text-2xs font-semibold text-primary">
                         {initials}
                       </span>
                     )}
@@ -436,13 +456,14 @@ export function AppShell() {
                 </MenuCuenta>
               </div>
             </div>
-            <nav className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 pb-2.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <nav ref={navMovil} className="flex gap-1 overflow-x-auto overscroll-x-contain px-3 pb-2.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {nav.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
+                  data-active={pathname.startsWith(item.to)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                     pathname.startsWith(item.to)
                       ? "bg-primary/12 text-primary"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -456,7 +477,7 @@ export function AppShell() {
             </nav>
           </header>
 
-          <main id="contenido-principal" tabIndex={-1} className="page-content min-w-0 flex-1 overflow-x-clip px-3 py-3.5 outline-none sm:px-4 md:px-6 md:py-5 lg:px-7">
+          <main id="contenido-principal" tabIndex={-1} className="page-content min-w-0 flex-1 overflow-x-clip px-3 py-3.5 outline-none sm:px-4 md:px-6 md:pb-8 md:pt-1 lg:px-7">
             {/* El cambio de pantalla lo anima el navegador (View Transitions); sin soporte, cambia directo. */}
             <div key={pathname} className="pantalla">
               <Outlet />
@@ -501,7 +522,7 @@ function SidebarIconButton({
           onClick={onClick}
           aria-label={label}
           className={cn(
-            "grid size-8 place-items-center rounded-md text-sidebar-foreground/45 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground [&_svg]:size-4",
+            "grid size-8 place-items-center rounded-md text-sidebar-mute transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground [&_svg]:size-4",
             className,
           )}
         >
@@ -520,10 +541,8 @@ function LiveClock() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <div className="hidden items-baseline gap-2 border-l border-border pl-3 lg:flex">
-      <span className="num text-[13px] font-medium">
-        {now.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })}
-      </span>
+    <div className="mr-1 hidden items-baseline gap-2 lg:flex">
+      <Odometro className="num text-sm font-semibold" valor={now.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} />
       <span className="text-xs text-muted-foreground first-letter:uppercase">
         {now.toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short" })}
       </span>
@@ -538,7 +557,7 @@ export function PageHeader({
   children,
   eyebrow,
 }: {
-  title: string;
+  title: ReactNode;
   description?: string;
   action?: ReactNode;
   children?: ReactNode;
@@ -546,21 +565,14 @@ export function PageHeader({
 }) {
   const right = action ?? children;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const item = NAV.find((n) => pathname.startsWith(n.to));
-  const Icon = item?.icon;
   // En el propio Centro de ayuda no hace falta el botón.
   const tema = pathname.startsWith("/ayuda") ? null : temaDeRuta(pathname);
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3.5 sm:flex-[1_1_20rem]">
-        {Icon && (
-          <div className="hidden size-10 shrink-0 place-items-center rounded-xl border border-border bg-card text-primary shadow-xs sm:grid">
-            <Icon className="size-5" />
-          </div>
-        )}
         <div className="min-w-0 space-y-0.5">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight sm:text-[1.4rem]">
+          <h1 className="flex items-center gap-1.5 text-2xl font-bold tracking-[-0.03em] sm:text-[1.75rem]">
             {title}
             {tema && (
               <Link
@@ -575,7 +587,7 @@ export function PageHeader({
             )}
           </h1>
           {description ? (
-            <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{description}</p>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p>
           ) : null}
         </div>
       </div>
@@ -603,7 +615,7 @@ export function EmptyState({
         </div>
       ) : null}
       <p className="text-sm font-semibold tracking-tight">{title}</p>
-      {description ? <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">{description}</p> : null}
+      {description ? <p className="mt-1 max-w-sm text-2sm text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

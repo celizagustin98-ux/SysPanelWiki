@@ -16,6 +16,7 @@ import { imprimirPedidoInsumos, numeroPedidoInsumos } from "@/lib/insumos-pdf";
 import { cn } from "@/lib/utils";
 import { leerLineaInsumo } from "./insumos-texto";
 import { PedidosHistorico, PendientesCompra, usePedidos } from "./PedidosSeguimiento";
+import { colapsar } from "@/lib/movimiento";
 
 type Item = {
   id: string;
@@ -155,6 +156,7 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
     const { error } = await api.from("insumos_items").delete().eq("id", i.id);
     if (error) return toast.error(error.message);
     toast.success("Quitado de la lista");
+    await colapsar(i.id);
     void refrescar();
   };
 
@@ -178,7 +180,7 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <p className="flex items-center gap-2 text-sm font-semibold">
               <ShoppingCart className="size-4 text-primary" /> Lista para el próximo pedido
-              <span className="num rounded bg-muted px-1.5 text-[11px] text-muted-foreground">{items.length}</span>
+              <span className="num rounded bg-muted px-1.5 text-2xs text-muted-foreground">{items.length}</span>
             </p>
             {items.length > 1 && canWrite && (
               <button type="button" className="text-xs text-primary hover:underline" onClick={() => setExcluidos(todos ? new Set(items.map((i) => i.id)) : new Set())}>
@@ -192,14 +194,14 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
             <div className="px-4 py-10 text-center">
               <ShoppingCart className="mx-auto mb-2 size-6 text-muted-foreground" />
               <p className="text-sm font-medium">La lista está vacía</p>
-              <p className="mt-1 text-[13px] text-muted-foreground">Agregá arriba lo que haga falta comprar. Cuando esté lista, generá el pedido.</p>
+              <p className="mt-1 text-2sm text-muted-foreground">Agregá arriba lo que haga falta comprar. Cuando esté lista, generá el pedido.</p>
             </div>
           ) : (
             <ul className="divide-y divide-border/60">
               {items.map((i) => {
                 const va = !excluidos.has(i.id);
                 return (
-                  <li key={i.id} className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent/30", !va && "opacity-55", editando?.id === i.id && "bg-primary/5")}>
+                  <li key={i.id} data-fila={i.id} className={cn("flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-accent/30", !va && "opacity-55", editando?.id === i.id && "bg-primary/5")}>
                     {canWrite && (
                       <input
                         type="checkbox"
@@ -211,7 +213,7 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium">
+                      <p className="flex flex-wrap items-center gap-1.5 text-2sm font-medium">
                         <span className="truncate">{i.descripcion}</span>
                         {i.prioridad === "urgente" && <Badge variant="crit">Urgente</Badge>}
                       </p>
@@ -225,7 +227,7 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
                         {i.notas && <span className="truncate">· {i.notas}</span>}
                       </p>
                     </div>
-                    <div className="num shrink-0 text-right text-[13px]">
+                    <div className="num shrink-0 text-right text-2sm">
                       <p className="font-medium">
                         {Number(i.cantidad)} {i.unidad}
                       </p>
@@ -251,7 +253,7 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
 
       <aside className="panel h-fit space-y-3 p-4 xl:sticky xl:top-20">
         <p className="eyebrow">Próximo pedido</p>
-        <dl className="space-y-2 text-[13px]">
+        <dl className="space-y-2 text-2sm">
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Ítems que van</dt>
             <dd className="num font-medium">
@@ -277,7 +279,7 @@ function ListaActual({ onGenerado }: { onGenerado: () => void }) {
             <Send /> Generar pedido{elegidos.length ? ` (${elegidos.length})` : ""}
           </Button>
         )}
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-2xs leading-relaxed text-muted-foreground">
           Se numera la solicitud y se abre el PDF. Los ítems destildados quedan en la lista para un pedido posterior. Después seguís la compra en el paso 2.
         </p>
       </aside>
@@ -469,14 +471,14 @@ function ItemForm({ item, autor, onDone, onCancel }: { item: Item | null; autor:
           />
           {verSugerencias && sugerencias.length > 0 && (
             <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-border bg-popover shadow-lg animate-in fade-in slide-in-from-top-1">
-              <li className="border-b border-border/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">Ya pedido antes</li>
+              <li className="border-b border-border/60 px-3 py-1.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Ya pedido antes</li>
               {sugerencias.map((s) => (
                 <li key={s.descripcion}>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => usar(s)}
-                    className="fila-clic flex w-full items-center gap-2 px-3 py-2 text-left text-[13px]"
+                    className="fila-clic flex w-full items-center gap-2 px-3 py-2 text-left text-2sm"
                   >
                     <History className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate font-medium">{s.descripcion}</span>
@@ -722,7 +724,7 @@ function CargaRapida({
               </Select>
             </div>
           )}
-          <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={7} placeholder={"3 x Mouse USB\nTeclado USB x2\n1 caja de Cable UTP Cat6"} className="font-mono text-[13px]" autoFocus />
+          <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={7} placeholder={"3 x Mouse USB\nTeclado USB x2\n1 caja de Cable UTP Cat6"} className="font-mono text-2sm" autoFocus />
           <div className="space-y-1.5">
             <Label className="text-xs">Para qué sector (todos)</Label>
             <Input value={sector} onChange={(e) => setSector(e.target.value)} list="sectores-insumo" placeholder="Opcional" className="h-9" />
@@ -965,7 +967,7 @@ export function EditarPedido({ pedido, items, onClose, onGuardado }: { pedido: P
 
         <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="sticky top-0 z-10 bg-muted text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+            <thead className="sticky top-0 z-10 bg-muted text-left text-2xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-2 py-2 font-medium">Descripción</th>
                 <th className="w-20 px-2 py-2 font-medium">Cant.</th>

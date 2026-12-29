@@ -9,6 +9,7 @@ import { usePush } from "@/components/AvisosDispositivo";
 import { pushActivo } from "@/lib/push";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { Deslizable } from "@/components/Vivo";
 
 type Notif = { id: string; tipo: string; titulo: string; cuerpo: string | null; link: string | null; leida: boolean; actor_nombre: string | null; created_at: string };
 type Alerta = { id: string; tipo: string; tono: "crit" | "warn" | "info"; titulo: string; cuerpo: string; link: string };
@@ -142,7 +143,7 @@ export function Notificaciones({ className }: { className?: string }) {
         >
           {total ? <BellRing className={cn("size-[18px]", sonando && "bell-ring")} /> : <Bell className="size-[18px]" />}
           {total > 0 ? (
-            <span className="num absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-crit px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-background pop-in">
+            <span className="num absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-crit px-1 text-2xs font-bold leading-[18px] text-background ring-2 ring-background pop-in">
               {total > 9 ? "9+" : total}
             </span>
           ) : urgentes > 0 ? (
@@ -180,36 +181,38 @@ export function Notificaciones({ className }: { className?: string }) {
         <div className="max-h-[min(calc(var(--av)*0.60),420px)] overflow-y-auto">
           {tab === "mias" ? (
             items.length === 0 ? (
-              <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">Sin notificaciones. Te avisamos cuando te asignen un ticket o te comenten.</p>
+              <p className="px-4 py-10 text-center text-2sm text-muted-foreground">Sin notificaciones. Te avisamos cuando te asignen un ticket o te comenten.</p>
             ) : (
               <ul className="divide-y divide-border/70">
                 {items.map((n) => {
                   const Icono = ICONO[n.tipo] ?? Bell;
                   return (
                     <li key={n.id}>
+                      <Deslizable derecha={n.leida ? null : { texto: "Leída", icono: <CheckCheck />, tono: "ok", accion: () => void marcar([n.id]) }}>
                       <button type="button" onClick={() => void abrir(n.link, n.id)} className={cn("flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40", !n.leida && "bg-primary/[0.04]")}>
                         <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", n.leida ? "bg-muted text-muted-foreground" : "bg-primary/12 text-primary")}>
                           <Icono className="size-4" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
-                            <span className={cn("truncate text-[13px]", !n.leida && "font-semibold")}>{n.titulo}</span>
+                            <span className={cn("text-2sm leading-snug", !n.leida && "font-semibold")}>{n.titulo}</span>
                             {!n.leida && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
                           </span>
                           {n.cuerpo && <span className="line-clamp-2 text-xs text-muted-foreground">{n.cuerpo}</span>}
-                          <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                          <span className="mt-0.5 block text-2xs text-muted-foreground/80">
                             {hace(n.created_at)}
                             {n.actor_nombre ? ` · ${n.actor_nombre}` : ""}
                           </span>
                         </span>
                       </button>
+                      </Deslizable>
                     </li>
                   );
                 })}
               </ul>
             )
           ) : alertas.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">Todo en orden en el área.</p>
+            <p className="px-4 py-10 text-center text-2sm text-muted-foreground">Todo en orden en el área.</p>
           ) : (
             <ul className="divide-y divide-border/70">
               {alertas.map((a) => (
@@ -224,7 +227,7 @@ export function Notificaciones({ className }: { className?: string }) {
                       <AlertTriangle className="size-4" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[13px] font-medium">{a.titulo}</span>
+                      <span className="block text-2sm font-medium">{a.titulo}</span>
                       <span className="line-clamp-2 text-xs text-muted-foreground">{a.cuerpo}</span>
                     </span>
                   </button>

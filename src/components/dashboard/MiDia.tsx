@@ -20,6 +20,7 @@ import { InvitarPush } from "@/components/AvisosDispositivo";
 import { describirGuardia } from "@/lib/guardia-proxima";
 import { useInstalarApp } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
+import { Tilde } from "@/components/Vivo";
 
 export type MiDiaData = {
   tickets?: { abiertos: number; vencen_hoy: number; vencidos: number; urgentes: number; sin_tomar?: number } | null;
@@ -107,13 +108,24 @@ export function MiDia() {
         )}
       </div>
       <div className="grid md:grid-cols-[1fr_minmax(260px,340px)]">
-        <ul className="divide-y divide-border/60">
+        {items.length === 1 && items[0].tono === "ok" ? (
+          <Link to="/tareas" className="group flex items-center gap-4 px-5 py-5 transition-colors hover:bg-primary/5">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-ok/12 text-ok">
+              <Tilde circulo className="size-7" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-lg font-semibold leading-tight tracking-tight">Día despejado</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">No tenés tickets asignados ni nada pendiente.</span>
+            </span>
+          </Link>
+        ) : (
+        <ul className="flex flex-col justify-center divide-y divide-border/60">
           {items.map((it) => (
             <li key={it.texto}>
               <Link
                 to={it.to}
                 search={it.search as never}
-                className="fila-clic group flex items-center gap-3 px-4 py-2.5 text-[13.5px] transition-colors hover:bg-primary/5"
+                className="fila-clic group flex items-center gap-3 px-4 py-2.5 text-2sm transition-colors hover:bg-primary/5"
               >
                 <it.icon className={cn("size-4 shrink-0", it.tono ? TONO_FILA[it.tono] : "text-primary")} />
                 <span className={cn("min-w-0 flex-1", it.tono === "crit" && "font-semibold text-crit")}>{it.texto}</span>
@@ -122,6 +134,7 @@ export function MiDia() {
             </li>
           ))}
         </ul>
+        )}
 
         <Link
           to="/guardias"
@@ -130,7 +143,7 @@ export function MiDia() {
             destacada && "bg-warn/8",
           )}
         >
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             <CalendarClock className="size-3.5" /> Tus guardias
           </p>
           {proxima ? (
@@ -166,7 +179,7 @@ export function MiDia() {
               )}
             </>
           ) : (
-            <p className="text-[13px] text-muted-foreground">No tenés guardias cargadas en los próximos 60 días.</p>
+            <p className="text-2sm text-muted-foreground">No tenés guardias cargadas en los próximos 60 días.</p>
           )}
         </Link>
       </div>

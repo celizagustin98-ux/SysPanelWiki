@@ -164,7 +164,7 @@ export function ClaveCifrado({
             <p className="font-medium">
               Guardá una copia de la clave fuera del servidor (una sola vez):
             </p>
-            <ol className="list-decimal space-y-1 pl-5 text-[13px]">
+            <ol className="list-decimal space-y-1 pl-5 text-2sm">
               <li className={cn(descargada && "text-muted-foreground line-through")}>
                 Descargá la copia (te pide tu contraseña).
               </li>
