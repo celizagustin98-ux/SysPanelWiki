@@ -33,17 +33,17 @@ export function InstructivosSugeridos({
   if (!lista.length) return null;
   return (
     <div className={cn("rounded-lg border border-info/30 bg-info/6 p-2.5", className)}>
-      <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-info">
+      <p className="mb-1 flex items-center gap-1.5 text-2xs font-semibold text-info">
         <BookOpen className="size-3.5" /> Instructivos que pueden servir
       </p>
       <ul className="space-y-0.5">
         {lista.map((d) => (
-          <li key={d.id} className="flex items-center gap-1.5 text-[13px]">
+          <li key={d.id} className="flex items-center gap-1.5 text-2sm">
             <Link to="/instructivos" search={{ doc: d.id, folder: undefined }} target="_blank" className="min-w-0 flex-1 truncate text-primary hover:underline">
               {d.title}
             </Link>
             {onVincular && (
-              <button type="button" onClick={() => onVincular(d.id)} className="inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground">
+              <button type="button" onClick={() => onVincular(d.id)} className="inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground">
                 <Plus className="size-3" /> Vincular
               </button>
             )}
@@ -70,7 +70,7 @@ export function AvisoEquipoReciente({ activoId, excluir }: { activoId: string | 
   const lista = data.filter((t) => t.id !== excluir);
   if (!lista.length) return null;
   return (
-    <div className="rounded-lg border border-warn/40 bg-warn/8 p-2.5 text-[12.5px]">
+    <div className="rounded-lg border border-warn/40 bg-warn/8 p-2.5 text-xs">
       <p className="mb-1 flex items-center gap-1.5 font-semibold">
         <History className="size-3.5" /> Este equipo tuvo {lista.length} {lista.length === 1 ? "ticket" : "tickets"} en los últimos 90 días
       </p>
@@ -84,7 +84,7 @@ export function AvisoEquipoReciente({ activoId, excluir }: { activoId: string | 
           </li>
         ))}
       </ul>
-      {lista.length >= 2 && <p className="mt-1 text-[11px]">Si se repite la misma falla, conviene revisar el equipo a fondo o pedir su reemplazo.</p>}
+      {lista.length >= 2 && <p className="mt-1 text-2xs">Si se repite la misma falla, conviene revisar el equipo a fondo o pedir su reemplazo.</p>}
     </div>
   );
 }

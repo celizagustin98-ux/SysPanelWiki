@@ -121,7 +121,7 @@ export function ChecklistInstructivo({ docId, titulo, pasos, canWrite, onChanged
 
       {editando ? (
         <div className="space-y-2">
-          <Textarea value={borrador} onChange={(e) => setBorrador(e.target.value)} rows={7} placeholder={"Un paso por renglón:\nAbrir el panel de control\nVerificar la conexión\n…"} className="text-[13px]" />
+          <Textarea value={borrador} onChange={(e) => setBorrador(e.target.value)} rows={7} placeholder={"Un paso por renglón:\nAbrir el panel de control\nVerificar la conexión\n…"} className="text-2sm" />
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" onClick={() => void guardarPasos(borrador.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))}>
               Guardar
@@ -162,7 +162,7 @@ export function ChecklistInstructivo({ docId, titulo, pasos, canWrite, onChanged
       )}
 
       {historial.length > 0 && (
-        <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+        <ul className="space-y-0.5 text-2xs text-muted-foreground">
           {historial.map((h) => (
             <li key={h.id} className="flex items-center gap-1">
               <CheckCircle2 className={cn("size-3 shrink-0", h.completos === h.total ? "text-ok" : "text-warn")} />

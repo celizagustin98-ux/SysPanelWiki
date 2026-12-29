@@ -86,7 +86,7 @@ export function QrConfig({ esAdmin }: { esAdmin: boolean }) {
                 placeholder={typeof window === "undefined" ? "" : window.location.origin}
                 className="font-mono text-xs"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 La que van a abrir los celulares al escanear (ej. la dirección HTTPS). Vacía: la de esta pantalla.
               </p>
             </div>

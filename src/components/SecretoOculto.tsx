@@ -3,6 +3,7 @@ import { Copy, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
+import { Descifrado } from "@/components/Vivo";
 
 /**
  * Claves guardadas (Credenciales, emails de la Agenda): se guardan cifradas y se muestran como ••••.
@@ -88,8 +89,8 @@ export function SecretoOculto({
   return (
     <span className="inline-flex max-w-full items-center gap-1">
       {visible ? (
-        <span className="min-w-0 truncate rounded bg-warn/15 px-1.5 py-0.5 font-mono text-xs text-foreground select-all">
-          {ctl.visibles[id] || "(vacía)"}
+        <span className="min-w-0 break-all rounded bg-warn/15 px-1.5 py-0.5 font-mono text-xs text-foreground select-all">
+          <Descifrado texto={ctl.visibles[id] || "(vacía)"} />
         </span>
       ) : (
         <span className="font-mono text-xs tracking-widest text-muted-foreground">••••••••</span>

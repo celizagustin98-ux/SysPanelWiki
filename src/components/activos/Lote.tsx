@@ -161,7 +161,7 @@ export function EscaneoRafaga({ onClose, onMover, onDone }: { onClose: () => voi
           ) : (
             <ul className="linea-tiempo max-h-52 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border">
               {leidos.map((a) => (
-                <li key={a.id} className="flex items-center gap-2 px-3 py-1.5 text-[13px]">
+                <li key={a.id} className="flex items-center gap-2 px-3 py-1.5 text-2sm">
                   <CheckCircle2 className="size-4 shrink-0 text-ok" />
                   <span className="num font-medium text-primary">{a.codigo}</span>
                   <span className="min-w-0 flex-1 truncate">{a.descripcion || a.nombre}</span>

@@ -31,6 +31,7 @@ import {
   ymd,
 } from "@/components/guardias/domain";
 import { confirmar } from "@/components/Confirmar";
+import { colapsar } from "@/lib/movimiento";
 
 // ── Datos ──────────────────────────────────────────────────────────────
 
@@ -69,7 +70,7 @@ function fechaCorta(fecha: string) {
 
 function Codigo({ op, className }: { op: Operario; className?: string }) {
   return (
-    <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border text-[11px] font-bold", op.color || "border-border bg-muted text-muted-foreground", className)}>
+    <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border text-2xs font-bold", op.color || "border-border bg-muted text-muted-foreground", className)}>
       {op.code}
     </span>
   );
@@ -331,6 +332,7 @@ export function HorasExtras({
     const { error } = await api.from("guardia_horas_extras").delete().eq("id", e.id);
     if (error) return toast.error(error.message);
     toast.success("Horas extras eliminadas");
+    await colapsar(e.id);
     await qc.invalidateQueries({ queryKey: ["guardia_horas_extras"] });
   };
 
@@ -425,7 +427,7 @@ export function HorasExtras({
                     tope && r.total > tope && "border-crit/50 text-crit",
                   )}
                 >
-                  <Codigo op={r.operario} className="size-5 rounded-full text-[10px]" />
+                  <Codigo op={r.operario} className="size-5 rounded-full text-2xs" />
                   {r.operario.nombre.split(" ").pop()} · <span className="num font-semibold">{formatHoras(r.total)}</span>
                 </button>
               );
@@ -454,7 +456,7 @@ export function HorasExtras({
                 </tr>
               )}
               {visibles.map((e) => (
-                <tr key={e.id} className="border-t border-border/70 hover:bg-accent/30">
+                <tr key={e.id} data-fila={e.id} className="border-t border-border/70 hover:bg-accent/30">
                   <td className="num whitespace-nowrap px-3 py-2 first-letter:uppercase">{fechaCorta(e.fecha)}</td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <span className="flex items-center gap-2">

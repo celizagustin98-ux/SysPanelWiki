@@ -459,7 +459,7 @@ export function GuardiasPage() {
             </Button>
             <div className="min-w-[10rem] text-center">
               <p className="text-sm font-semibold">{periodLabel(period.desde, period.hasta)}</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 {format(period.desde, "dd/MM")} → {format(period.hasta, "dd/MM/yyyy")}
               </p>
             </div>
@@ -477,7 +477,7 @@ export function GuardiasPage() {
         }
       />
 
-      <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1 shadow-xs">
+      <div className="flex w-fit flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">
         {(
           [
             ["planilla", "Planilla de guardias", CalendarRange],
@@ -490,7 +490,7 @@ export function GuardiasPage() {
             type="button"
             onClick={() => setTab(k)}
             className={cn(
-              "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors",
+              "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition-colors",
               tab === k ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -569,7 +569,7 @@ export function GuardiasPage() {
                 </span>
               </span>
             ))}
-            <span className="inline-flex items-center rounded border border-crit/40 bg-crit px-1.5 py-0.5 text-xs font-semibold text-white">
+            <span className="inline-flex items-center rounded border border-crit/40 bg-crit px-1.5 py-0.5 text-xs font-semibold text-background">
               F Feriado
             </span>
             <span className="inline-flex items-center rounded border border-ok/40 bg-ok px-1.5 py-0.5 text-xs font-semibold text-background">
@@ -622,7 +622,7 @@ export function GuardiasPage() {
                         )}
                         title={`${format(d, "EEEE dd/MM", { locale: es })}${fer ? " · feriado" : ""}${finde ? " · fin de semana" : ""}`}
                       >
-                        <div className={cn("text-[10px]", hoy ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                        <div className={cn("text-2xs", hoy ? "text-primary-foreground/80" : "text-muted-foreground")}>
                           {hoy ? "HOY" : weekdayLetter(d)}
                         </div>
                         <div className="num">{format(d, "d/M")}</div>
@@ -646,7 +646,7 @@ export function GuardiasPage() {
                   <tr key={op.id ?? op.nombre} className="group/row">
                     <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-border bg-card px-3 py-1.5 font-medium group-hover/row:bg-accent">
                       <span className="flex items-center gap-2">
-                        <span className={cn("grid size-6 place-items-center rounded-md border text-[11px] font-bold", op.color)}>{op.code}</span>
+                        <span className={cn("grid size-6 place-items-center rounded-md border text-2xs font-bold", op.color)}>{op.code}</span>
                         {op.nombre}
                       </span>
                     </td>
@@ -679,7 +679,7 @@ export function GuardiasPage() {
                               className={cn(
                                 "inline-flex size-7 min-w-7 items-center justify-center rounded-md border text-xs font-extrabold shadow-sm transition-transform group-hover/cell:scale-110",
                                 cell.kind === "code" && op.color,
-                                cell.kind === "F" && "border-crit/35 bg-crit text-white",
+                                cell.kind === "F" && "border-crit/35 bg-crit text-background",
                                 cell.kind === "V" && "border-ok/35 bg-ok text-background",
                               )}
                             >
@@ -705,9 +705,9 @@ export function GuardiasPage() {
                           title={cubierto ? "Cubierto" : "Sin asignar"}
                         >
                           {cubierto ? (
-                            <span className="text-[11px] font-bold text-ok">✓</span>
+                            <span className="text-2xs font-bold text-ok">✓</span>
                           ) : (
-                            <span className="inline-grid size-4 place-items-center rounded-full bg-crit text-[10px] font-bold text-white">!</span>
+                            <span className="inline-grid size-4 place-items-center rounded-full bg-crit text-2xs font-bold text-background">!</span>
                           )}
                         </td>
                       );
@@ -754,14 +754,14 @@ export function GuardiasPage() {
                       {v.cantidad} día{v.cantidad === 1 ? "" : "s"}
                     </Badge>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-2xs text-muted-foreground">
                     {format(v.desde, "dd/MM")} → {format(v.hasta, "dd/MM")}
                     {v.dias.length <= 8
                       ? ` · ${v.dias.join(", ")}`
                       : ` · ${v.dias.slice(0, 6).join(", ")}…`}
                   </p>
                 </div>
-                <span className="inline-flex items-center rounded border border-ok/35 bg-ok px-1.5 py-0.5 text-[10px] font-bold text-background">
+                <span className="inline-flex items-center rounded border border-ok/35 bg-ok px-1.5 py-0.5 text-2xs font-bold text-background">
                   V
                 </span>
               </div>
@@ -829,7 +829,7 @@ export function GuardiasPage() {
                     <TableCell>
                       <span
                         className={cn(
-                          "mr-2 inline-flex size-5 items-center justify-center rounded border text-[10px] font-bold",
+                          "mr-2 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded border px-0.5 text-2xs font-bold",
                           row.color,
                         )}
                       >
@@ -871,7 +871,7 @@ export function GuardiasPage() {
                 {resumenExtras.map((r) => (
                   <TableRow key={r.operario.code + r.operario.nombre}>
                     <TableCell>
-                      <span className={cn("mr-2 inline-flex size-5 items-center justify-center rounded border text-[10px] font-bold", r.operario.color || "border-border bg-muted")}>
+                      <span className={cn("mr-2 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded border px-0.5 text-2xs font-bold", r.operario.color || "border-border bg-muted")}>
                         {r.operario.code}
                       </span>
                       {r.operario.nombre}

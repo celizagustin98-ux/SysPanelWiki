@@ -92,6 +92,7 @@ import { EscaneoRafaga, MoverActivos } from "@/components/activos/Lote";
 import { estadoInfo, garantiaInfo, diasHasta } from "@/components/activos/catalogo";
 import { ACTIVO_COLUMNAS_SQL, ActivoDialog, ControlDialog, type Activo } from "@/components/activos/dialogs";
 import { FichaActivo, badgeVariant, iconoCategoria } from "@/components/activos/FichaActivo";
+import { colapsar } from "@/lib/movimiento";
 
 export const Route = createFileRoute("/_app/inventario")({
   // Precarga los datos al pasar el mouse por el menú (preload "intent"): la pantalla abre ya cargada.
@@ -1045,8 +1046,9 @@ function InventarioPage() {
 
   const del = useMutation({
     mutationFn: deleteInventoryItem,
-    onSuccess: (_data, id) => {
+    onSuccess: async (_data, id) => {
       toast.success("Registro eliminado");
+      await colapsar(id);
       setSelectedIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -1241,7 +1243,7 @@ function InventarioPage() {
         title="Activos IT"
         description="Equipos, asignaciones, reparaciones y controles."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
@@ -1282,7 +1284,7 @@ function InventarioPage() {
               trigger={
                 <Button variant="outline">
                   <QrCode /> Etiquetas
-                  {pendientesEtiqueta > 0 && <span className="num rounded bg-warn/20 px-1.5 text-[10px]">{pendientesEtiqueta}</span>}
+                  {pendientesEtiqueta > 0 && <span className="num rounded bg-warn/20 px-1.5 text-2xs">{pendientesEtiqueta}</span>}
                 </Button>
               }
             />
@@ -1338,7 +1340,7 @@ function InventarioPage() {
             >
               <Icono className="size-3.5" />
               {cat === "todos" ? "Todas" : cat}
-              <span className="num text-[10.5px] opacity-70">{n}</span>
+              <span className="num text-2xs opacity-70">{n}</span>
             </button>
           );
         })}
@@ -1366,7 +1368,7 @@ function InventarioPage() {
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="h-9">
                     <SlidersHorizontal /> Filtros
-                    {filtrosExtra > 0 && <span className="num rounded bg-primary px-1.5 text-[10px] text-primary-foreground">{filtrosExtra}</span>}
+                    {filtrosExtra > 0 && <span className="num rounded bg-primary px-1.5 text-2xs text-primary-foreground">{filtrosExtra}</span>}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="grid w-72 gap-2">
@@ -1475,7 +1477,7 @@ function InventarioPage() {
                     <Icono className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="num block text-[11px] text-primary">{item.codigo}</span>
+                    <span className="num block text-2xs text-primary">{item.codigo}</span>
                     <span className="block text-sm font-semibold leading-snug">{item.descripcion || item.nombre}</span>
                     <span className="block text-xs leading-snug text-muted-foreground">
                       {[item.sector, item.planta].filter(Boolean).join(" · ") || "Sin ubicación"}
@@ -1496,7 +1498,7 @@ function InventarioPage() {
           </div>
 
           <div className="hidden overflow-auto lg:block lg:max-h-[calc(var(--av)-30rem)] lg:min-h-64">
-            <Table className="min-w-[1080px]">
+            <Table className="min-w-[860px]">
               <TableHeader className="sticky top-0 z-10 [&_th]:bg-muted">
                 <TableRow>
                   {canSelect && (
@@ -1516,7 +1518,7 @@ function InventarioPage() {
                   {ver("red") && <ThOrden campo="red" orden={orden} onOrden={alternar} className="h-10 px-2">Red</ThOrden>}
                   {ver("garantia") && <ThOrden campo="garantia" orden={orden} onOrden={alternar} className="h-10 px-2">Garantía</ThOrden>}
                   {ver("control") && <ThOrden campo="control" orden={orden} onOrden={alternar} className="h-10 px-2">Último control</ThOrden>}
-                  <TableHead className="sticky right-0 bg-card text-right">Acciones</TableHead>
+                  <TableHead className="sticky right-0 text-right shadow-[-1px_0_0_var(--border)]">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1525,7 +1527,7 @@ function InventarioPage() {
                   const gar = garantiaInfo(item.garantia_hasta);
                   const Icono = iconoCategoria(item.rubro || item.categoria);
                   return (
-                    <TableRow key={item.id} data-state={selectedIds.has(item.id) ? "selected" : undefined} className="fila-clic" onClick={() => abrirFicha(item.id)}>
+                    <TableRow key={item.id} data-fila={item.id} data-state={selectedIds.has(item.id) ? "selected" : undefined} className="fila-clic" onClick={() => abrirFicha(item.id)}>
                       {canSelect && (
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Checkbox
@@ -1536,11 +1538,11 @@ function InventarioPage() {
                         </TableCell>
                       )}
                       <TableCell className="num whitespace-nowrap text-xs font-semibold text-primary">{item.codigo}</TableCell>
-                      <TableCell className="min-w-[220px] max-w-[300px] whitespace-normal">
+                      <TableCell className="min-w-[180px] max-w-[300px] whitespace-normal">
                         <div className="flex items-start gap-2.5">
                           <Icono className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                           <div className="min-w-0">
-                            <p className="text-[13px] font-medium leading-snug">{item.descripcion || item.nombre}</p>
+                            <p className="text-2sm font-medium leading-snug">{item.descripcion || item.nombre}</p>
                             <p className="text-xs leading-snug text-muted-foreground">
                               {[item.rubro ?? item.categoria, item.marca, item.modelo ?? item.tipo].filter(Boolean).join(" · ")}
                             </p>
@@ -1548,7 +1550,7 @@ function InventarioPage() {
                         </div>
                       </TableCell>
                       {ver("ubicacion") && (
-                      <TableCell className="min-w-[140px] max-w-[200px] whitespace-normal text-xs">
+                      <TableCell className="min-w-[100px] max-w-[200px] whitespace-normal text-xs">
                         <p className="leading-snug">{item.sector || "—"}</p>
                         <p className="leading-snug text-muted-foreground">{[item.ubicacion_detalle, item.planta].filter(Boolean).join(" · ")}</p>
                       </TableCell>
@@ -1582,7 +1584,7 @@ function InventarioPage() {
                         <Badge variant={controlBadgeVariant(item)}>{itemField(item, "Ultima vez controlada") || "Sin control"}</Badge>
                       </TableCell>
                       )}
-                      <TableCell className="sticky right-0 bg-card text-right" onClick={(e) => e.stopPropagation()}>
+                      <TableCell className="sticky right-0 bg-card text-right shadow-[-1px_0_0_var(--border)]" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-0.5">
                           {canEdit && (
                             <ControlDialog

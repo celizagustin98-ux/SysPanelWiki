@@ -56,6 +56,7 @@ import {
   tiempoRelativo,
 } from "./constants";
 import { confirmar } from "@/components/Confirmar";
+import { colapsar } from "@/lib/movimiento";
 
 export function TicketDetail({
   ticket,
@@ -209,16 +210,16 @@ export function TicketDetail({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-mono text-xs font-semibold text-primary">{ticketLabel(ticket)}</span>
-              <span className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-medium capitalize", PRIORIDAD_STYLE[ticket.prioridad] ?? PRIORIDAD_STYLE.media)}>
+              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium capitalize", PRIORIDAD_STYLE[ticket.prioridad] ?? PRIORIDAD_STYLE.media)}>
                 Prioridad {ticket.prioridad}
               </span>
               {ticket.tipo && (
-                <Badge variant="outline" className="h-5 px-1.5 text-[10px] capitalize">
+                <Badge variant="outline" className="h-5 px-1.5 text-2xs capitalize">
                   {ticket.tipo}
                 </Badge>
               )}
               {ticket.canal === "qr" && (
-                <Badge variant="info" className="h-5 px-1.5 text-[10px]">
+                <Badge variant="info" className="h-5 px-1.5 text-2xs">
                   Reportado por QR
                 </Badge>
               )}
@@ -275,7 +276,7 @@ export function TicketDetail({
 
             {ticket.resolucion && (
               <section className="rounded-lg border border-ok/25 bg-ok/9 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-ok ">Resolución</p>
+                <p className="text-2xs font-semibold uppercase tracking-wide text-ok ">Resolución</p>
                 <p className="mt-1 whitespace-pre-wrap text-sm">{ticket.resolucion}</p>
               </section>
             )}
@@ -296,7 +297,7 @@ export function TicketDetail({
                   <div key={c.id} className="relative pl-4">
                     <span className="absolute left-0 top-2 size-2 rounded-full bg-primary/50" />
                     <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2.5">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
                         <span className="font-medium text-foreground">{nombre(c.autor_id)}</span>
                         <span>{tiempoRelativo(c.created_at)}</span>
                       </div>
@@ -332,7 +333,7 @@ export function TicketDetail({
 
           <div className="space-y-4 bg-muted/15 p-4 sm:p-5">
             <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Propiedades</p>
+              <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Propiedades</p>
               <PropField label="Estado">
                 <Select value={ticket.estado} disabled={!canWrite} onValueChange={(v) => void cambiarEstado(v)}>
                   <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
@@ -377,7 +378,7 @@ export function TicketDetail({
             </div>
 
             <div className="space-y-2 border-t border-border/60 pt-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Instructivos</p>
+              <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Instructivos</p>
               <div className="space-y-1">
                 {vinculados.map((id) => {
                   const d = docs.find((x) => x.id === id);
@@ -454,6 +455,7 @@ export function TicketDetail({
                 await api.from("tareas").delete().eq("id", ticket.id);
                 toast.success("Ticket eliminado");
                 onClose();
+                await colapsar(ticket.id);
                 onRefresh();
               }}>
                 <Trash2 className="size-3.5 text-destructive" /> Eliminar
@@ -480,7 +482,7 @@ export function TicketDetail({
             <div className="space-y-1.5">
               <Label>Equipo afectado (opcional)</Label>
               <ActivoPicker value={equipoCierre} onChange={setEquipoCierre} />
-              <p className="text-[11px] text-muted-foreground">Queda en el historial de la ficha del equipo.</p>
+              <p className="text-2xs text-muted-foreground">Queda en el historial de la ficha del equipo.</p>
             </div>
           )}
           <DialogFooter>
@@ -522,7 +524,7 @@ function FlujoTicket({ estado }: { estado: string }) {
             />
             <p
               className={cn(
-                "mt-1.5 flex items-center gap-1 truncate text-[11px]",
+                "mt-1.5 flex items-center gap-1 truncate text-2xs",
                 actual ? cn("font-semibold", colorEstado(estado).texto) : hecho ? colorEstado(p.key).texto : "text-muted-foreground",
               )}
             >
@@ -540,7 +542,7 @@ function FlujoTicket({ estado }: { estado: string }) {
 function MetaItem({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="truncate text-sm font-medium">{children}</p>
     </div>
   );
@@ -548,7 +550,7 @@ function MetaItem({ label, children }: { label: string; children: ReactNode }) {
 
 function SectionTitle({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
   return (
-    <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
       {icon}{children}
     </p>
   );
@@ -557,7 +559,7 @@ function SectionTitle({ children, icon }: { children: ReactNode; icon?: ReactNod
 function PropField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</Label>
+      <Label className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">{label}</Label>
       {children}
     </div>
   );

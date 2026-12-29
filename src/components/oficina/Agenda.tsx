@@ -200,7 +200,7 @@ function SeccionBoton({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 font-semibold">
           {titulo}
-          <span className="num rounded bg-muted px-1.5 text-[11px] font-semibold text-muted-foreground">{n}</span>
+          <span className="num rounded bg-muted px-1.5 text-2xs font-semibold text-muted-foreground">{n}</span>
         </span>
         <span className="block truncate text-xs text-muted-foreground">{detalle}</span>
       </span>
@@ -309,7 +309,7 @@ function Proveedores({ lista, cargando }: { lista: Contacto[]; cargando: boolean
                 </div>
                 <Favorito c={c} canWrite={canWrite} onCambio={refrescar} />
               </header>
-              <ul className="space-y-1 text-[13px]">
+              <ul className="space-y-1 text-2sm">
                 {c.email && <Linea icono={Mail} texto={c.email} href={`mailto:${c.email}`} onCopiar={() => void copiar(c.email!, "Email")} />}
                 {c.telefono && (
                   <Linea icono={Phone} texto={c.telefono} href={`tel:${c.telefono.replace(/[^\d+]/g, "")}`} onCopiar={() => void copiar(c.telefono!, "Teléfono")} />
@@ -468,7 +468,7 @@ function AntiguedadClave({ desde }: { desde?: string }) {
   if (meses < 6) return null;
   const texto = meses >= 24 ? `${Math.floor(meses / 12)} años` : `${meses} meses`;
   return (
-    <span className="mt-0.5 block text-[10.5px] font-medium text-warn" title={`Última vez que se cambió: ${new Date(desde).toLocaleDateString("es-AR")}`}>
+    <span className="mt-0.5 block text-2xs font-medium text-warn" title={`Última vez que se cambió: ${new Date(desde).toLocaleDateString("es-AR")}`}>
       Sin cambiar hace {texto}
     </span>
   );
@@ -592,7 +592,7 @@ function EmailsEmpresa({ lista, cargando }: { lista: Contacto[]; cargando: boole
             <div className="panel overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/30 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-b border-border bg-muted/30 text-left text-2xs uppercase tracking-wider text-muted-foreground">
                     <th className="w-8 px-3 py-2.5" />
                     <th className="px-3 py-2.5 font-medium">Área</th>
                     <th className="px-3 py-2.5 font-medium">Email</th>
@@ -826,7 +826,7 @@ function BotonVista({
     >
       <Icono className="size-3.5" />
       {children}
-      {n !== undefined && <span className="num rounded bg-muted px-1.5 text-[10.5px] text-muted-foreground">{n}</span>}
+      {n !== undefined && <span className="num rounded bg-muted px-1.5 text-2xs text-muted-foreground">{n}</span>}
     </button>
   );
 }
@@ -844,7 +844,7 @@ function InterruptorEstado({ c, canWrite, onCambiar }: { c: Contacto; canWrite: 
         onClick={onCambiar}
         title={canWrite ? (activo ? "Pasar a Correos inactivos" : "Volver a Activos") : undefined}
         className={cn(
-          "inline-flex items-center gap-2 whitespace-nowrap rounded-full py-0.5 pl-0.5 pr-2.5 text-[11px] font-medium transition-colors disabled:cursor-default",
+          "inline-flex items-center gap-2 whitespace-nowrap rounded-full py-0.5 pl-0.5 pr-2.5 text-2xs font-medium transition-colors disabled:cursor-default",
           activo ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground",
         )}
       >
@@ -853,7 +853,7 @@ function InterruptorEstado({ c, canWrite, onCambiar }: { c: Contacto; canWrite: 
         </span>
         {activo ? "Activo" : "Inactivo"}
       </button>
-      {!activo && c.inactivo_desde && <span className="pl-1 text-[10.5px] text-muted-foreground">desde {fecha(c.inactivo_desde)}</span>}
+      {!activo && c.inactivo_desde && <span className="pl-1 text-2xs text-muted-foreground">desde {fecha(c.inactivo_desde)}</span>}
     </div>
   );
 }
@@ -991,7 +991,7 @@ function HistorialCambios({
         <div className="panel overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/30 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border bg-muted/30 text-left text-2xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2.5 font-medium">Fecha</th>
                 <th className="px-3 py-2.5 font-medium">Casilla</th>
                 <th className="px-3 py-2.5 font-medium">Cambio</th>
@@ -1051,7 +1051,7 @@ function HistorialCambios({
           </table>
         </div>
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         Las claves anteriores quedan cifradas; verlas con el ojito queda registrado en Auditoría. Restaurar también queda en este historial.
       </p>
     </div>
@@ -1225,7 +1225,7 @@ function Vacio({ titulo, detalle, accion }: { titulo: string; detalle: string; a
     <div className="empty-state panel bg-grid">
       <Building2 className="mb-2 size-6 text-muted-foreground" />
       <p className="text-sm font-semibold">{titulo}</p>
-      <p className="mt-1 max-w-md text-[13px] text-muted-foreground">{detalle}</p>
+      <p className="mt-1 max-w-md text-2sm text-muted-foreground">{detalle}</p>
       {accion && (
         <Button size="sm" className="mt-4" onClick={accion.onClick}>
           <Plus className="size-4" /> {accion.texto}
@@ -1238,7 +1238,7 @@ function Vacio({ titulo, detalle, accion }: { titulo: string; detalle: string; a
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <fieldset className="rounded-lg border border-border/70 p-3">
-      <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{titulo}</legend>
+      <legend className="px-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{titulo}</legend>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
     </fieldset>
   );

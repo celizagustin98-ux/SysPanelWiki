@@ -205,7 +205,7 @@ function Ranking({ titulo, filas, color }: { titulo: string; filas: [string, num
       ) : (
         <div className="space-y-2">
           {filas.slice(0, 6).map(([k, n]) => (
-            <div key={k} className="grid grid-cols-[minmax(0,8rem)_1fr_2rem] items-center gap-2 text-[13px]">
+            <div key={k} className="grid grid-cols-[minmax(0,8rem)_1fr_2rem] items-center gap-2 text-2sm">
               <span className="truncate">{k}</span>
               <div className="meter" style={{ ["--meter" as string]: color }}><span style={{ width: `${(n / max) * 100}%` }} /></div>
               <span className="num text-right text-xs text-muted-foreground">{n}</span>

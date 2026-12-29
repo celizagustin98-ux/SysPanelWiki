@@ -144,7 +144,7 @@ export function HorasPeriodo({
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full min-w-[640px] text-sm [&_td]:whitespace-nowrap">
-          <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <thead className="bg-muted/40 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-2 text-left">Empleado</th>
               <th className="px-3 py-2 text-right">Horario</th>
@@ -160,11 +160,11 @@ export function HorasPeriodo({
                 <td className="px-4 py-2 font-medium">{f.op.nombre}</td>
                 <td className="num px-3 py-2 text-right">
                   {formatHoras(f.horario)}{" "}
-                  <span className="text-[11px] text-muted-foreground">({f.diasHorario} d)</span>
+                  <span className="text-2xs text-muted-foreground">({f.diasHorario} d)</span>
                 </td>
                 <td className="num px-3 py-2 text-right">
                   {formatHoras(f.horasGuardia)}{" "}
-                  <span className="text-[11px] text-muted-foreground">({f.guardias})</span>
+                  <span className="text-2xs text-muted-foreground">({f.guardias})</span>
                 </td>
                 <td className="num px-3 py-2 text-right">{formatHoras(f.extras)}</td>
                 <td className="num px-3 py-2 text-right text-muted-foreground">
@@ -185,7 +185,7 @@ export function HorasPeriodo({
             ))}
           </tbody>
         </table>
-        <p className="border-t border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+        <p className="border-t border-border/50 px-4 py-2 text-2xs text-muted-foreground">
           Horario: el horario semanal de cada uno en los días del período, sin feriados ni días de
           vacaciones. Guardias: horas de cada guardia dentro del período. Extras: las cargadas en el
           período.

@@ -75,7 +75,7 @@ export function QrLock({ codigo, onOk }: { codigo?: string; onOk: () => void }) 
         <form onSubmit={guardarPin} className="panel w-full max-w-sm p-6 text-center rise-in">
           <CheckCircle2 className="mx-auto size-10 text-ok" />
           <h1 className="mt-3 text-lg font-semibold">Clave confirmada</h1>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
+          <p className="mt-1.5 text-2sm text-muted-foreground">
             ¿Querés crear un <span className="font-medium text-foreground">PIN de 4 a 6 números</span> para escanear más rápido
             desde el celular?
           </p>
@@ -114,7 +114,7 @@ export function QrLock({ codigo, onOk }: { codigo?: string; onOk: () => void }) 
         </div>
         <p className="eyebrow mt-4">Acceso por QR</p>
         <h1 className="mt-1 text-lg font-semibold">{usandoPin ? "Ingresá tu PIN" : "Confirmá tu clave"}</h1>
-        <p className="mt-1.5 text-[13px] text-muted-foreground">
+        <p className="mt-1.5 text-2sm text-muted-foreground">
           Escaneaste {codigo ? <span className="num font-medium text-foreground">{codigo}</span> : "la etiqueta de un activo"}.{" "}
           {usandoPin ? "Usá el PIN de escaneo de" : "Ingresá la contraseña de"}{" "}
           <span className="font-medium text-foreground">{profile?.full_name ?? "tu usuario"}</span>.
@@ -168,7 +168,7 @@ export function QrLock({ codigo, onOk }: { codigo?: string; onOk: () => void }) 
             No soy {profile?.full_name?.split(" ")[0] ?? "yo"} · cerrar sesión
           </button>
         </div>
-        <p className="mt-3 text-[11px] text-muted-foreground/80">
+        <p className="mt-3 text-2xs text-muted-foreground/80">
           {ajustes.pedirClave === "turno"
             ? "No se vuelve a pedir por 8 horas en este dispositivo."
             : "No se vuelve a pedir durante 10 minutos."}

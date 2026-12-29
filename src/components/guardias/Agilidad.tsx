@@ -217,7 +217,7 @@ export function IntercambiosPendientes({ operarios, onAplicar }: { operarios: Op
               <span className="font-medium">{it.a_nombre}</span> cubre a <span className="font-medium">{it.de_nombre}</span> el {fechaCorta(it.fecha)}
               {it.devuelve_fecha && <> · y {it.de_nombre} devuelve el {fechaCorta(it.devuelve_fecha)}</>}
               {it.motivo && <span className="block text-xs text-muted-foreground">{it.motivo}</span>}
-              {it.pedido_por_nombre && <span className="block text-[11px] text-muted-foreground">Pidió {it.pedido_por_nombre}</span>}
+              {it.pedido_por_nombre && <span className="block text-2xs text-muted-foreground">Pidió {it.pedido_por_nombre}</span>}
             </span>
             {isAdmin ? (
               <span className="flex gap-1">

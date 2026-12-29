@@ -43,7 +43,7 @@ export function InvitarPush() {
   const [oculto, setOculto] = useState(() => typeof localStorage !== "undefined" && localStorage.getItem(OCULTO) === "1");
   if (estado !== "inactivo" || oculto) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-border/70 bg-primary/5 px-4 py-2.5 text-[13px]">
+    <div className="flex flex-wrap items-center gap-3 border-t border-border/70 bg-primary/5 px-4 py-2.5 text-2sm">
       <BellRing className="size-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1">
         <b>Recibí los avisos en este dispositivo</b>
@@ -128,7 +128,7 @@ export function AvisosDispositivo() {
         {dispositivos.length > 0 && (
           <ul className="divide-y divide-border/70 rounded-lg border border-border/70">
             {dispositivos.map((d) => (
-              <li key={d.id} className="flex items-center gap-2.5 px-3 py-2 text-[13px]">
+              <li key={d.id} className="flex items-center gap-2.5 px-3 py-2 text-2sm">
                 <Smartphone className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{d.dispositivo ?? "Dispositivo"}</span>

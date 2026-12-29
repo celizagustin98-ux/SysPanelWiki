@@ -288,7 +288,7 @@ export function Actualizaciones({ abrirNueva, abrirId }: { abrirNueva?: boolean;
               )}
             >
               <Icono className="size-3.5" /> {l}
-              {n > 0 && <span className="num rounded-full bg-primary/15 px-1.5 text-[10.5px] text-primary">{n}</span>}
+              {n > 0 && <span className="num rounded-full bg-primary/15 px-1.5 text-2xs text-primary">{n}</span>}
             </button>
           ))}
         </div>
@@ -489,7 +489,7 @@ function Seguimiento({
                     }[c.estado as "pendiente"],
                   )}
                 />
-                <h3 className="text-[13px] font-semibold">{c.titulo}</h3>
+                <h3 className="text-2sm font-semibold">{c.titulo}</h3>
                 <span className="num ml-auto text-xs text-muted-foreground">{filas.length}</span>
               </header>
               {filas.length === 0 ? (
@@ -564,16 +564,16 @@ function TarjetaSeguimiento({
   return (
     <article onClick={(e) => clicDeFila(e, onOpen)} className="fila-clic space-y-1.5 rounded-lg border border-border bg-card p-2.5 shadow-xs">
       <p className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[13px] font-semibold">{a.sistema}</span>
-        {a.version && <span className="num rounded bg-primary/12 px-1.5 py-px text-[10.5px] font-semibold text-primary">v{a.version}</span>}
-        {a.prioridad !== "normal" && <span className={cn("rounded px-1.5 py-px text-[10.5px] font-semibold", pr.chip)}>{pr.label}</span>}
-        {a.ambiente === "prueba" && <span className="rounded border border-border px-1.5 py-px text-[10.5px] text-muted-foreground">Prueba</span>}
+        <span className="text-2sm font-semibold">{a.sistema}</span>
+        {a.version && <span className="num rounded bg-primary/12 px-1.5 py-px text-2xs font-semibold text-primary">v{a.version}</span>}
+        {a.prioridad !== "normal" && <span className={cn("rounded px-1.5 py-px text-2xs font-semibold", pr.chip)}>{pr.label}</span>}
+        {a.ambiente === "prueba" && <span className="rounded border border-border px-1.5 py-px text-2xs text-muted-foreground">Prueba</span>}
       </p>
-      <p className="line-clamp-2 text-[12.5px] leading-snug">{a.titulo}</p>
+      <p className="line-clamp-2 text-xs leading-snug">{a.titulo}</p>
       <div className="flex items-center justify-between gap-2">
         <Responsable nombre={a.responsable_nombre} />
         <span
-          className={cn("num shrink-0 text-[11px]", vencida || (a.estado === "pendiente" && dias > 2) ? "font-semibold text-warn" : "text-muted-foreground")}
+          className={cn("num shrink-0 text-2xs", vencida || (a.estado === "pendiente" && dias > 2) ? "font-semibold text-warn" : "text-muted-foreground")}
         >
           {a.estado === "pendiente" && (dias === 0 ? "hoy" : `hace ${dias} d`)}
           {a.estado === "programada" && a.programada_para && (vencida ? `venció ${fechaHora(a.programada_para)}` : fechaHora(a.programada_para))}
@@ -581,7 +581,7 @@ function TarjetaSeguimiento({
           {a.estado === "con_problemas" && (a.finalizada_at ? fechaHora(a.finalizada_at) : fechaLarga(a.fecha))}
         </span>
       </div>
-      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-2 text-2xs text-muted-foreground">
         <span className="num">{a.cambios.length} cambios</span>
         {a.estado === "en_curso" && a.cambios.length > 0 && (
           <span className="num">
@@ -710,7 +710,7 @@ function Historial({
           <Button size="icon" variant="ghost" className="size-8" aria-label="Anterior" onClick={() => setMes((m) => moverMes(m, todoElAnio ? -12 : -1))}>
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-[9.5rem] text-center text-[13px] font-semibold">{periodo}</span>
+          <span className="min-w-[9.5rem] text-center text-2sm font-semibold">{periodo}</span>
           <Button size="icon" variant="ghost" className="size-8" aria-label="Siguiente" onClick={() => setMes((m) => moverMes(m, todoElAnio ? 12 : 1))}>
             <ChevronRight className="size-4" />
           </Button>
@@ -772,7 +772,7 @@ function Historial({
         <div className="empty-state panel bg-grid">
           <GitBranch className="mb-2 size-6 text-muted-foreground" />
           <p className="text-sm font-semibold">{delPeriodo.length ? "Ninguna coincide con el filtro" : `Sin versiones en ${periodo.toLowerCase()}`}</p>
-          <p className="mt-1 max-w-md text-[13px] text-muted-foreground">
+          <p className="mt-1 max-w-md text-2sm text-muted-foreground">
             Cuando el desarrollador avise que dejó una versión nueva, registrala: pegás su mensaje y el sistema arma la lista de cambios.
           </p>
         </div>
@@ -805,28 +805,28 @@ function FilaActualizacion({ a, onOpen }: { a: Actualizacion; onOpen: () => void
     <div onClick={(e) => clicDeFila(e, onOpen)} className="fila-clic flex items-start gap-3 px-4 py-3">
       <div className="grid w-11 shrink-0 place-items-center rounded-lg border border-border bg-muted/40 py-1 text-center leading-none">
         <span className="num text-base font-semibold">{fecha.getDate()}</span>
-        <span className="text-[10px] uppercase text-muted-foreground">{fecha.toLocaleDateString("es-AR", { month: "short" }).replace(".", "")}</span>
+        <span className="text-2xs uppercase text-muted-foreground">{fecha.toLocaleDateString("es-AR", { month: "short" }).replace(".", "")}</span>
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13.5px] font-semibold">{a.sistema}</span>
-          {a.version && <span className="num rounded bg-primary/12 px-1.5 py-px text-[11px] font-semibold text-primary">v{a.version}</span>}
+          <span className="text-2sm font-semibold">{a.sistema}</span>
+          {a.version && <span className="num rounded bg-primary/12 px-1.5 py-px text-2xs font-semibold text-primary">v{a.version}</span>}
           <Badge variant={est.variant}>{est.label}</Badge>
           {a.ambiente === "prueba" && <Badge variant="outline">Prueba</Badge>}
         </p>
-        <p className="truncate text-[13px]">{a.titulo}</p>
+        <p className="truncate text-2sm">{a.titulo}</p>
         <p className="flex flex-wrap items-center gap-1">
           {a.capas.map((c) => (
-            <span key={c} className={cn("rounded border px-1.5 py-px text-[10.5px] font-medium", capa(c).chip)}>
+            <span key={c} className={cn("rounded border px-1.5 py-px text-2xs font-medium", capa(c).chip)}>
               {capa(c).label}
             </span>
           ))}
           {modulos.slice(0, 4).map((m) => (
-            <span key={m} className="rounded bg-muted px-1.5 py-px text-[10.5px] text-muted-foreground">
+            <span key={m} className="rounded bg-muted px-1.5 py-px text-2xs text-muted-foreground">
               {m}
             </span>
           ))}
-          {modulos.length > 4 && <span className="text-[10.5px] text-muted-foreground">+{modulos.length - 4}</span>}
+          {modulos.length > 4 && <span className="text-2xs text-muted-foreground">+{modulos.length - 4}</span>}
         </p>
       </div>
       <div className="hidden shrink-0 text-right text-xs text-muted-foreground sm:block">
@@ -853,7 +853,7 @@ function Pasos({ a }: { a: Actualizacion }) {
   ];
   if (a.estado === "cancelada")
     return (
-      <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+      <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-2sm text-muted-foreground">
         <Ban className="size-4" /> Cancelada: no se va a subir.
       </p>
     );
@@ -869,12 +869,12 @@ function Pasos({ a }: { a: Actualizacion }) {
           <li key={p.estado} className="min-w-0" aria-current={ahora ? "step" : undefined}>
             <div className={cn("h-1.5 rounded-full", final ? "bg-crit" : hecho ? "bg-ok" : ahora ? "bg-primary" : "bg-muted")} />
             <p
-              className={cn("mt-1 flex items-center gap-1 text-[11.5px] font-semibold", hecho || ahora || final ? "text-foreground" : "text-muted-foreground")}
+              className={cn("mt-1 flex items-center gap-1 text-xs font-semibold", hecho || ahora || final ? "text-foreground" : "text-muted-foreground")}
             >
               {hecho && !final && <Check className="size-3 text-ok" />}
               {final ? estadoActualizacion(a.estado).label : p.label}
             </p>
-            <p className="truncate text-[10.5px] text-muted-foreground">{salteado ? "sin programar" : (i <= actual && fechas[i]) || "—"}</p>
+            <p className="truncate text-2xs text-muted-foreground">{salteado ? "sin programar" : (i <= actual && fechas[i]) || "—"}</p>
           </li>
         );
       })}
@@ -1004,7 +1004,7 @@ function DetalleActualizacion({
         {/* Responsable y próximo paso: lo primero que se mira. */}
         <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-2.5">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] text-muted-foreground">Responsable</p>
+            <p className="text-2xs text-muted-foreground">Responsable</p>
             {canWrite ? (
               <Select value={a.responsable_id ?? "ninguno"} onValueChange={(v) => asignar(v === "ninguno" ? "" : v)}>
                 <SelectTrigger className="mt-0.5 h-8 w-full max-w-64">
@@ -1087,7 +1087,7 @@ function DetalleActualizacion({
           </div>
         )}
 
-        <dl className="grid gap-x-4 gap-y-2 rounded-lg border border-border/70 p-3 text-[13px] sm:grid-cols-3">
+        <dl className="grid gap-x-4 gap-y-2 rounded-lg border border-border/70 p-3 text-2sm sm:grid-cols-3">
           {datos
             .filter(([, v]) => v)
             .map(([k, v]) => (
@@ -1116,7 +1116,7 @@ function DetalleActualizacion({
                   <p className="mb-1.5 text-xs font-semibold">{modulo}</p>
                   <ul className="space-y-1">
                     {cs.map(({ c, i }) => (
-                      <li key={i} className="flex items-start gap-2 text-[13px]">
+                      <li key={i} className="flex items-start gap-2 text-2sm">
                         {puedeVerificar && (
                           <Checkbox
                             className="mt-0.5"
@@ -1125,7 +1125,7 @@ function DetalleActualizacion({
                             aria-label={`Verificado: ${c.detalle}`}
                           />
                         )}
-                        <span className={cn("mt-px shrink-0 rounded px-1.5 py-px text-[10.5px] font-semibold", tipoCambio(c.tipo).chip)}>
+                        <span className={cn("mt-px shrink-0 rounded px-1.5 py-px text-2xs font-semibold", tipoCambio(c.tipo).chip)}>
                           {tipoCambio(c.tipo).label}
                         </span>
                         <span className={cn("leading-snug", c.ok && "text-muted-foreground")}>{c.detalle}</span>
@@ -1139,7 +1139,7 @@ function DetalleActualizacion({
         </section>
 
         {(a.pruebas || a.incidencias || a.como_revertir) && (
-          <section className="grid gap-2 text-[13px]">
+          <section className="grid gap-2 text-2sm">
             {a.pruebas && (
               <div className="rounded-lg bg-ok/8 px-3 py-2">
                 <p className="text-xs font-semibold text-ok">Qué se probó</p>
@@ -1180,7 +1180,7 @@ function DetalleActualizacion({
           ) : (
             <ol className="relative space-y-2.5 border-l border-border pl-4">
               {eventos.map((e) => (
-                <li key={e.id} className="relative text-[13px]">
+                <li key={e.id} className="relative text-2sm">
                   <span
                     className={cn(
                       "absolute -left-[1.3rem] top-1.5 size-2 rounded-full ring-2 ring-background",
@@ -1188,7 +1188,7 @@ function DetalleActualizacion({
                     )}
                   />
                   <p className={cn("leading-snug", e.tipo === "nota" ? "whitespace-pre-wrap" : "font-medium")}>{e.texto}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     {e.autor_nombre ?? "Sistema"} · {fechaHora(e.created_at)}
                   </p>
                 </li>
@@ -1202,7 +1202,7 @@ function DetalleActualizacion({
                 onChange={(e) => setNota(e.target.value)}
                 rows={1}
                 placeholder="Agregar una nota: qué dijo el desarrollador, qué se coordinó, un problema…"
-                className="min-h-9 text-[13px]"
+                className="min-h-9 text-2sm"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void agregarNota();
                 }}
@@ -1220,7 +1220,7 @@ function DetalleActualizacion({
               {verMensaje ? "Ocultar el mensaje del desarrollador" : "Ver el mensaje original del desarrollador"}
             </button>
             {verMensaje && (
-              <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-3 font-sans text-[12.5px]">
+              <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/30 p-3 font-sans text-xs">
                 {a.mensaje_original}
               </pre>
             )}
@@ -1403,7 +1403,7 @@ function DialogTerminar({ a, onClose }: { a: Actualizacion; onClose: () => void 
                 aria-checked={resultado === v}
                 onClick={() => setResultado(v)}
                 className={cn(
-                  "rounded-lg border px-2 py-2 text-[13px] font-medium",
+                  "rounded-lg border px-2 py-2 text-2sm font-medium",
                   resultado === v ? on : "border-border text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -1440,7 +1440,7 @@ function DialogTerminar({ a, onClose }: { a: Actualizacion; onClose: () => void 
               <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border/70 p-2">
                 {cambios.map((c, i) => (
                   <li key={i}>
-                    <label className="flex items-start gap-2 text-[13px]">
+                    <label className="flex items-start gap-2 text-2sm">
                       <Checkbox
                         className="mt-0.5"
                         checked={!!c.ok}
@@ -1668,7 +1668,7 @@ function FormActualizacion({
               onChange={(e) => set("mensaje_original", e.target.value)}
               rows={4}
               placeholder={"Hola! Les dejo la versión 2.4.1…\nBackend:\n- Usuarios: bloqueo por intentos fallidos\nFrontend:\n- Nueva pantalla de turnos"}
-              className="bg-card text-[13px]"
+              className="bg-card text-2sm"
             />
             <Button type="button" size="sm" variant="secondary" onClick={completarDesdeMensaje}>
               <Wand2 className="size-3.5" /> Completar desde el mensaje
@@ -1869,10 +1869,10 @@ function FormActualizacion({
                       onChange={(e) => cambiarCambio(i, "modulo", e.target.value)}
                       list="modulos-actualizaciones"
                       placeholder="Módulo"
-                      className="h-8 text-[13px]"
+                      className="h-8 text-2sm"
                     />
                     <Select value={c.tipo} onValueChange={(v) => cambiarCambio(i, "tipo", v as TipoCambio)}>
-                      <SelectTrigger className="h-8 text-[13px]">
+                      <SelectTrigger className="h-8 text-2sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1887,7 +1887,7 @@ function FormActualizacion({
                       value={c.detalle}
                       onChange={(e) => cambiarCambio(i, "detalle", e.target.value)}
                       placeholder="Qué cambió"
-                      className="col-span-2 h-8 text-[13px] sm:col-span-1"
+                      className="col-span-2 h-8 text-2sm sm:col-span-1"
                     />
                     <Button
                       type="button"

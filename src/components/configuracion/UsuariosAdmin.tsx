@@ -147,11 +147,11 @@ function generarClave() {
 
 function EstadoUsuario({ u }: { u: Pick<UsuarioAdmin, "activo"> }) {
   return u.activo ? (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25 dark:text-emerald-300">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/12 px-2 py-0.5 text-2xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/25 dark:text-emerald-300">
       <span className="size-1.5 rounded-full bg-emerald-500" /> Activo
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-500/12 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-500/25 dark:text-rose-300">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-500/12 px-2 py-0.5 text-2xs font-medium text-rose-700 ring-1 ring-inset ring-rose-500/25 dark:text-rose-300">
       <Ban className="size-3" /> Suspendido
     </span>
   );
@@ -353,7 +353,8 @@ export function UsuariosAdmin() {
         </BotonStat>
         <BotonStat activo={estado === "inactivos"} onClick={() => setEstado("inactivos")}>
           <StatTile
-            label={`Sin ingresar +${DIAS_INACTIVO} días`}
+            label="Sin ingresar"
+            hint={`más de ${DIAS_INACTIVO} días`}
             value={stats.inactivos}
             tone={stats.inactivos ? "warn" : "neutral"}
           />
@@ -363,7 +364,7 @@ export function UsuariosAdmin() {
           onClick={() => setFiltroRol((r) => (r === "administrador" ? "todos" : "administrador"))}
         >
           <StatTile
-            label="Administradores"
+            label="Admins"
             value={stats.admins}
             icon={<ShieldCheck />}
             hint="activos"
@@ -505,7 +506,7 @@ export function UsuariosAdmin() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/30 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border bg-muted/30 text-left text-2xs uppercase tracking-wider text-muted-foreground">
                   <th className="w-10 pl-4 pr-1">
                     <Checkbox
                       checked={todosMarcados ? true : sel.size ? "indeterminate" : false}
@@ -561,7 +562,7 @@ export function UsuariosAdmin() {
                             <p className="truncate font-medium text-foreground">
                               {u.full_name || "Sin nombre"}
                               {yo && (
-                                <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+                                <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-2xs font-normal text-muted-foreground">
                                   Vos
                                 </span>
                               )}
@@ -598,7 +599,7 @@ export function UsuariosAdmin() {
                         </span>
                         {u.sesiones > 0 && (
                           <span
-                            className="ml-1.5 inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400"
+                            className="ml-1.5 inline-flex items-center gap-1 text-2xs text-emerald-600 dark:text-emerald-400"
                             title={`${u.sesiones} sesión(es) abierta(s)`}
                           >
                             <span className="size-1.5 rounded-full bg-emerald-500" /> {u.sesiones}
@@ -747,7 +748,7 @@ export function UsuariosAdmin() {
               </Button>
             )}
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-background hover:bg-destructive/90"
               onClick={async () => {
                 if (!eliminar) return;
                 try {
@@ -814,7 +815,7 @@ function ResumenPermisos({ rol }: { rol: string }) {
         return (
           <span
             key={m.key}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[11px]"
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-2xs"
           >
             <Icono className="size-3 text-muted-foreground" />
             {m.label}
@@ -887,7 +888,7 @@ function CampoClave({
         </Button>
       </div>
       {value && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs">
           <Requisito ok={largo}>10 caracteres o más</Requisito>
           <Requisito ok={mezcla}>Letras y números</Requisito>
           <Requisito ok={sinUsuario}>Sin el nombre de usuario</Requisito>
@@ -1189,7 +1190,7 @@ function UsuarioDetalle({
                 <RolChip rol={rol ?? { nombre: u.role, color: "slate" }} />
                 <EstadoUsuario u={u} />
                 {esYo && (
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
                     Vos
                   </span>
                 )}
@@ -1436,7 +1437,7 @@ function FilaActividad({ a }: { a: ActividadUsuario }) {
           <span className="text-muted-foreground"> · {a.entidad_desc}</span>
         )}
       </p>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         {fechaHora(a.created_at)} · {a.modulo}
         {sobreCuenta && a.actor_nombre ? ` · por ${a.actor_nombre}` : ""}
       </p>
@@ -1447,7 +1448,7 @@ function FilaActividad({ a }: { a: ActividadUsuario }) {
 function Dato({ titulo, valor, detalle }: { titulo: string; valor: string; detalle?: string }) {
   return (
     <div className="rounded-lg bg-muted/40 px-2.5 py-1.5" title={detalle}>
-      <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{titulo}</dt>
+      <dt className="text-2xs uppercase tracking-wider text-muted-foreground">{titulo}</dt>
       <dd className="mt-0.5 truncate font-medium">{valor}</dd>
     </div>
   );

@@ -127,7 +127,7 @@ export function PanelInstructivo({
         <p className="eyebrow flex items-center gap-1.5">
           <BookCheck className="size-3.5" /> Lectura
           {d.obligatoria && (
-            <Badge variant="warn" className="ml-1 h-4 px-1.5 text-[10px]">
+            <Badge variant="warn" className="ml-1 h-4 px-1.5 text-2xs">
               Obligatoria
             </Badge>
           )}
@@ -170,7 +170,7 @@ export function PanelInstructivo({
         {verFaltan && d.faltan.length > 0 && (
           <ul className="mt-1.5 flex flex-wrap gap-1">
             {d.faltan.map((p) => (
-              <li key={p.id} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
+              <li key={p.id} className="rounded-full bg-muted px-2 py-0.5 text-2xs">
                 {p.full_name}
               </li>
             ))}
@@ -201,7 +201,7 @@ export function PanelInstructivo({
                         )
                       }
                       className={cn(
-                        "rounded-full border px-2 py-0.5 text-[11px]",
+                        "rounded-full border px-2 py-0.5 text-2xs",
                         sel
                           ? "border-primary bg-primary/12 text-primary"
                           : "border-border text-muted-foreground hover:bg-muted",
@@ -211,7 +211,7 @@ export function PanelInstructivo({
                     </button>
                   );
                 })}
-                <span className="w-full text-[10.5px] text-muted-foreground">
+                <span className="w-full text-2xs text-muted-foreground">
                   {d.roles.length
                     ? "Solo los roles marcados."
                     : "Sin marcar: todos los que ven Instructivos."}
@@ -250,7 +250,7 @@ export function PanelInstructivo({
                       {v.subido_por_nombre ? ` · ${v.subido_por_nombre}` : ""}
                     </span>
                     {esActual ? (
-                      <Badge variant="ok" className="ml-auto h-4 px-1.5 text-[10px]">
+                      <Badge variant="ok" className="ml-auto h-4 px-1.5 text-2xs">
                         Actual
                       </Badge>
                     ) : (

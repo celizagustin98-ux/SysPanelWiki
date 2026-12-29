@@ -128,7 +128,7 @@ export function MantenimientoDatos() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{l.titulo}</p>
-                  <p className="text-[11px] text-muted-foreground">{l.hint}</p>
+                  <p className="text-2xs text-muted-foreground">{l.hint}</p>
                 </div>
                 <span className={cn("num text-sm", n ? "font-semibold" : "text-muted-foreground")}>
                   {n.toLocaleString("es-AR")}
@@ -146,7 +146,7 @@ export function MantenimientoDatos() {
             );
           })}
         </ul>
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="mt-2 text-2xs text-muted-foreground">
           Nada de esto afecta tickets, activos, tóners ni documentos vigentes.
         </p>
       </section>

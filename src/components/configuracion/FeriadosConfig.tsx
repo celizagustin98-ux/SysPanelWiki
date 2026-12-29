@@ -8,6 +8,7 @@ import { api } from "@/lib/api/client";
 import { useFeriados } from "@/lib/feriados";
 import { formatFecha } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { colapsar } from "@/lib/movimiento";
 
 /** ABM de feriados: alimentan la planilla y la liquidación de Guardias. */
 export function FeriadosConfig({ canEdit }: { canEdit: boolean }) {
@@ -46,6 +47,7 @@ export function FeriadosConfig({ canEdit }: { canEdit: boolean }) {
     const { error } = await api.from("feriados").delete().eq("fecha", fecha);
     if (error) return toast.error(error.message);
     toast.success("Feriado quitado");
+    await colapsar(fecha);
     void qc.invalidateQueries({ queryKey: ["feriados"] });
   };
 
@@ -55,7 +57,7 @@ export function FeriadosConfig({ canEdit }: { canEdit: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <CalendarDays className="size-4 text-primary" /> Feriados {anio}
-            <span className="num rounded bg-muted px-1.5 text-[11px] text-muted-foreground">{delAnio.length}</span>
+            <span className="num rounded bg-muted px-1.5 text-2xs text-muted-foreground">{delAnio.length}</span>
           </p>
           <div className="flex gap-1">
             {anios.map((a) => (
@@ -73,17 +75,17 @@ export function FeriadosConfig({ canEdit }: { canEdit: boolean }) {
         {isLoading ? (
           <div className="space-y-2 p-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton h-8" />)}</div>
         ) : delAnio.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">No hay feriados cargados para {anio}.</p>
+          <p className="px-4 py-10 text-center text-2sm text-muted-foreground">No hay feriados cargados para {anio}.</p>
         ) : (
           <ul className="divide-y divide-border/60 stagger">
             {delAnio.map((f) => {
               const d = new Date(Number(f.fecha.slice(0, 4)), Number(f.fecha.slice(5, 7)) - 1, Number(f.fecha.slice(8, 10)));
               const pasado = f.fecha < hoy;
               return (
-                <li key={f.fecha} className={cn("flex items-center gap-3 px-4 py-2", pasado && "opacity-55")}>
+                <li key={f.fecha} data-fila={f.fecha} className={cn("flex items-center gap-3 px-4 py-2", pasado && "opacity-55")}>
                   <span className="num w-24 text-xs font-semibold">{formatFecha(f.fecha)}</span>
                   <span className="w-10 text-xs capitalize text-muted-foreground">{d.toLocaleDateString("es-AR", { weekday: "short" })}</span>
-                  <span className="min-w-0 flex-1 truncate text-[13px]">{f.nombre}</span>
+                  <span className="min-w-0 flex-1 truncate text-2sm">{f.nombre}</span>
                   {canEdit && (
                     <Button size="icon" variant="ghost" className="size-7" aria-label="Quitar feriado" onClick={() => void quitar(f.fecha)}>
                       <Trash2 className="size-3.5 text-destructive" />
@@ -114,7 +116,7 @@ export function FeriadosConfig({ canEdit }: { canEdit: boolean }) {
             </Button>
           </form>
         )}
-        <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="px-1 text-2xs leading-relaxed text-muted-foreground">
           Los sábados y domingos ya cuentan como feriado para las guardias. Acá se cargan los feriados nacionales, puentes y días no laborables.
         </p>
       </aside>

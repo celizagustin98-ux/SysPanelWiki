@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -355,6 +356,17 @@ function FormCambio({
             </Label>
             <ActivoPicker value={f.activo} onChange={elegirImpresora} />
           </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>
+              Observación <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            <Textarea
+              rows={4}
+              value={f.obs}
+              onChange={(e) => set("obs", e.target.value)}
+              placeholder="Algo para tener en cuenta de este cambio…"
+            />
+          </div>
         </div>
 
         <div className="grid gap-3">
@@ -473,11 +485,6 @@ function FormCambio({
             </label>
           </div>
 
-          <Input
-            value={f.obs}
-            onChange={(e) => set("obs", e.target.value)}
-            placeholder="Observación (opcional)"
-          />
           <Button className="h-11" onClick={() => void guardar()} disabled={guardando}>
             {guardando ? <Loader2 className="animate-spin" /> : <Replace />} Registrar cambio
           </Button>
@@ -533,10 +540,10 @@ function VidaCodigo() {
                 {ESTADO_UNIDAD[u.estado]?.label ?? u.estado}
               </span>
             </p>
-            <ol className="linea-tiempo relative space-y-2.5 border-l border-border pl-4 text-[13px]">
+            <ol className="linea-tiempo relative space-y-2.5 border-l border-border pl-4 text-2sm">
               <li>
                 <p>Código generado{u.generado_por_nombre ? ` por ${u.generado_por_nombre}` : ""}</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-2xs text-muted-foreground">
                   {new Date(u.created_at).toLocaleDateString("es-AR")}
                 </p>
               </li>
@@ -553,7 +560,7 @@ function VidaCodigo() {
                       ? ` · duró ${c.duracion_dias} días`
                       : ""}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     {fechaHora(c.fecha)} · {c.tecnico_nombre}
                   </p>
                 </li>
@@ -562,7 +569,7 @@ function VidaCodigo() {
                 <li>
                   <p>Dado de baja{u.baja_motivo ? ` (${u.baja_motivo})` : ""}</p>
                   {u.retirada_at && (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-2xs text-muted-foreground">
                       {new Date(u.retirada_at).toLocaleDateString("es-AR")}
                     </p>
                   )}
@@ -726,7 +733,7 @@ export function CambiosToner({
                 >
                   <ChevronLeft className="size-4" />
                 </Button>
-                <span className="min-w-[8.5rem] text-center text-[13px] font-semibold">
+                <span className="min-w-[8.5rem] text-center text-2sm font-semibold">
                   {nombreMes(mes)}
                 </span>
                 <Button
@@ -819,7 +826,7 @@ export function CambiosToner({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-sm">
-                  <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <thead className="bg-muted/40 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 text-left">Fecha</th>
                       <th className="px-3 py-2 text-left">Sector / impresora</th>
@@ -845,7 +852,7 @@ export function CambiosToner({
                           <td className="px-3 py-2.5">
                             <p className="font-medium">{c.sector}</p>
                             {a && (
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-2xs text-muted-foreground">
                                 {a.codigo} · {a.descripcion || a.nombre}
                               </p>
                             )}
@@ -878,7 +885,7 @@ export function CambiosToner({
                             {c.tecnico_nombre}
                             {c.observacion && (
                               <p
-                                className="max-w-[12rem] truncate text-[11px] text-muted-foreground"
+                                className="max-w-[12rem] truncate text-2xs text-muted-foreground"
                                 title={c.observacion}
                               >
                                 {c.observacion}

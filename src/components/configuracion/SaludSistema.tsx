@@ -147,7 +147,7 @@ export function SaludSistema() {
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">{nombre}</span>
                       {soyYo && <span className="ml-1 text-xs text-muted-foreground">(vos)</span>}
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-2xs text-muted-foreground">
                         {s.cantidad} {s.cantidad === 1 ? "sesión" : "sesiones"} · última entrada{" "}
                         {new Date(s.ultima).toLocaleString("es-AR")}
                       </span>

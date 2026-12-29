@@ -208,7 +208,7 @@ export function HistorialCredencial({
                             {a.revocado_at ? "revocado" : "vencido"}
                           </Badge>
                         )}
-                        <span className="block text-[11px] text-muted-foreground">
+                        <span className="block text-2xs text-muted-foreground">
                           Compartió {a.creado_por_nombre} el {fecha(a.created_at)}
                           {a.motivo ? ` · ${a.motivo}` : ""}
                         </span>
@@ -234,7 +234,7 @@ export function HistorialCredencial({
                   ))}
                 </ul>
               )}
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Sirve para credenciales limitadas a ciertos roles: la persona la ve aunque su rol no
                 esté en la lista. Al vencer, deja de verla sola.
               </p>
@@ -280,7 +280,7 @@ function Version({
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1">
           Reemplazada el <b>{fecha(v.created_at)}</b>
-          <span className="block text-[11px] text-muted-foreground">
+          <span className="block text-2xs text-muted-foreground">
             {v.cambiado_por_nombre ? `por ${v.cambiado_por_nombre}` : ""}
             {v.usuario_anterior ? ` · usuario: ${v.usuario_anterior}` : ""}
           </span>

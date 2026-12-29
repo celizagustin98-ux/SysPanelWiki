@@ -134,7 +134,7 @@ function Barras({
               )}
             />
             {activo === i && (
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] shadow-md">
+              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-2xs shadow-md">
                 <b>{d.etiqueta}</b> · {d.detalle}
               </span>
             )}
@@ -146,7 +146,7 @@ function Barras({
           <span
             key={d.etiqueta + i}
             className={cn(
-              "flex-1 text-center text-[10px] text-muted-foreground",
+              "flex-1 text-center text-2xs text-muted-foreground",
               activo === i && "font-semibold text-foreground",
             )}
           >
@@ -265,7 +265,7 @@ export function EstadisticasToner() {
               type="button"
               onClick={() => setDias(d)}
               className={cn(
-                "rounded-md px-3 py-1.5 text-[13px] font-medium transition",
+                "rounded-md px-3 py-1.5 text-2sm font-medium transition",
                 dias === d
                   ? "bg-primary/12 text-primary"
                   : "text-muted-foreground hover:text-foreground",
@@ -363,7 +363,7 @@ export function EstadisticasToner() {
       {sinDatos ? (
         <div className="empty-state panel bg-grid">
           <p className="text-sm font-semibold">Todavía no hay cambios de tóner registrados</p>
-          <p className="mt-1 max-w-md text-[13px] text-muted-foreground">
+          <p className="mt-1 max-w-md text-2sm text-muted-foreground">
             A medida que se carguen en «Cambios de tóner», acá vas a ver cuánto dura cada tóner en
             cada lugar, quién consume más y cuándo toca el próximo cambio.
           </p>
@@ -407,7 +407,7 @@ export function EstadisticasToner() {
                             </span>
                           )}
                         </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
+                        <p className="truncate text-2xs text-muted-foreground">
                           {p.modelo} · dura ~{p.duracion} d · último {fecha(p.ultimo)}
                           {p.stock < 1 && (
                             <span className="font-semibold text-crit"> · sin stock</span>
@@ -438,7 +438,7 @@ export function EstadisticasToner() {
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full min-w-[760px] text-sm [&_td]:whitespace-nowrap">
-                <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <thead className="bg-muted/40 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2 text-left">Sector</th>
                     <th className="px-3 py-2 text-left">Cambios</th>
@@ -468,7 +468,7 @@ export function EstadisticasToner() {
                       >
                         <td className="px-4 py-2">
                           <p className="font-medium">{s.sector}</p>
-                          <p className="truncate text-[11px] text-muted-foreground">{s.modelos}</p>
+                          <p className="truncate text-2xs text-muted-foreground">{s.modelos}</p>
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
@@ -479,7 +479,7 @@ export function EstadisticasToner() {
                                 style={{ width: `${(s.cambios / maxSector) * 100}%` }}
                               />
                             </span>
-                            <span className="num text-[11px] text-muted-foreground">{pct}%</span>
+                            <span className="num text-2xs text-muted-foreground">{pct}%</span>
                           </div>
                         </td>
                         <td className="num px-3 py-2 text-right">{s.ult30}</td>
@@ -526,7 +526,7 @@ export function EstadisticasToner() {
                   )}
                 </tbody>
               </table>
-              <p className="border-t border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+              <p className="border-t border-border/50 px-4 py-2 text-2xs text-muted-foreground">
                 «Dura un tóner»: promedio entre que se pone y se retira. «Próximo estimado»: último
                 cambio + duración promedio de ese lugar.
               </p>
@@ -581,7 +581,7 @@ export function EstadisticasToner() {
               </CardHeader>
               <CardContent className="p-0">
                 <table className="w-full text-sm">
-                  <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <thead className="bg-muted/40 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 text-left">Modelo</th>
                       <th className="px-3 py-2 text-right">Cambios</th>
@@ -626,7 +626,7 @@ export function EstadisticasToner() {
                     })}
                   </tbody>
                 </table>
-                <p className="border-t border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+                <p className="border-t border-border/50 px-4 py-2 text-2xs text-muted-foreground">
                   «Alcanza»: días que dura el stock al ritmo de cambios del período elegido.
                 </p>
               </CardContent>

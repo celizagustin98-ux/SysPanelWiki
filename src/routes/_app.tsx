@@ -30,22 +30,22 @@ function AppLayout() {
 /** Esqueleto con la forma del sistema: se percibe más rápido que un texto de "cargando". */
 function BootSkeleton() {
   return (
-    <div className="flex min-h-[var(--av)] bg-background" aria-busy="true" aria-label="Cargando Nodara">
-      <aside className="hidden w-[248px] shrink-0 flex-col gap-6 border-r border-sidebar-border bg-sidebar p-4 md:flex">
+    <div className="flex min-h-[var(--av)] bg-background md:bg-sidebar" aria-busy="true" aria-label="Cargando Nodara">
+      <aside className="hidden w-[248px] shrink-0 flex-col gap-6 bg-sidebar p-4 md:flex">
         <div className="flex items-center gap-2.5">
           <BrandMark />
           <div className="space-y-1.5">
-            <div className="h-3 w-24 rounded bg-white/10" />
-            <div className="h-2 w-16 rounded bg-white/5" />
+            <div className="h-3 w-24 rounded bg-sidebar-foreground/10" />
+            <div className="h-2 w-16 rounded bg-sidebar-foreground/5" />
           </div>
         </div>
         <div className="space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-8 rounded-md bg-white/[0.04]" style={{ opacity: 1 - i * 0.08 }} />
+            <div key={i} className="h-8 rounded-md bg-sidebar-foreground/5" style={{ opacity: 1 - i * 0.08 }} />
           ))}
         </div>
       </aside>
-      <div className="flex-1 space-y-6 p-6 lg:p-8">
+      <div className="flex-1 space-y-6 bg-background p-6 md:my-2.5 md:mr-2.5 md:rounded-[1.375rem] lg:p-8">
         <div className="space-y-2">
           <div className="skeleton h-3 w-28" />
           <div className="skeleton h-7 w-64" />
@@ -73,7 +73,7 @@ function BootError({ message, onRetry }: { message: string; onRetry: () => Promi
         </div>
         <p className="eyebrow">Sin conexión</p>
         <h1 className="mt-1 text-lg font-semibold">No se pudo conectar con el servidor</h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{message}</p>
+        <p className="mt-2 text-2sm leading-relaxed text-muted-foreground">{message}</p>
         <Button className="mt-6" onClick={() => void onRetry()}>
           <RefreshCw /> Reintentar
         </Button>

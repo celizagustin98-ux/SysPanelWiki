@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api/client";
 import { clicDeFila, pasoAnimado } from "@/lib/fila-clic";
 import { cn } from "@/lib/utils";
+import { colapsar } from "@/lib/movimiento";
 
 export type PedidoToner = {
   id: string;
@@ -358,6 +359,7 @@ export function PedidosToner({
             return (
               <div
                 key={p.id}
+                data-fila={p.id}
                 onClick={(e) => clicDeFila(e, () => setAbierto(p.id))}
                 className="fila-clic relative grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center"
               >
@@ -369,7 +371,7 @@ export function PedidosToner({
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="num text-sm font-semibold text-primary">PED-{p.numero}</span>
                     <span
-                      className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", est.chip)}
+                      className={cn("rounded-full px-2 py-0.5 text-2xs font-semibold", est.chip)}
                     >
                       {est.label}
                     </span>
@@ -393,7 +395,7 @@ export function PedidosToner({
                       style={{ width: `${pedido ? (recibido / pedido) * 100 : 0}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     <span className="num font-semibold text-foreground">{recibido}</span> de{" "}
                     {pedido} u. recibidas
                   </p>
@@ -515,6 +517,7 @@ function DetallePedidoToner({
     if (error) return toast.error(error.message);
     toast.success("Pedido eliminado");
     onClose();
+    await colapsar(p.id);
     onRefresh();
   };
 
@@ -567,7 +570,7 @@ function DetallePedidoToner({
                   />
                   <p
                     className={cn(
-                      "mt-1 flex items-center gap-1 truncate text-[11px]",
+                      "mt-1 flex items-center gap-1 truncate text-2xs",
                       actual ? "font-semibold text-foreground" : "text-muted-foreground",
                     )}
                   >
@@ -575,7 +578,7 @@ function DetallePedidoToner({
                     {k === "recibido" && p.estado === "parcial" ? "Recibiendo" : e.label}
                   </p>
                   {fecha && (pasado || actual) && (
-                    <p className="text-[10px] text-muted-foreground">{fechaCorta(fecha)}</p>
+                    <p className="text-2xs text-muted-foreground">{fechaCorta(fecha)}</p>
                   )}
                 </li>
               );
@@ -807,7 +810,7 @@ function DetallePedidoToner({
           <p className="eyebrow">Modelos</p>
           <div className="overflow-hidden rounded-lg border border-border/70">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <thead className="bg-muted/40 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Modelo</th>
                   <th className="px-3 py-2 text-right">Stock al pedir</th>
@@ -892,8 +895,8 @@ function DetallePedidoToner({
                     >
                       <Icono className="size-3" />
                     </span>
-                    <p className="text-[13px] leading-snug">{e.texto}</p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-2sm leading-snug">{e.texto}</p>
+                    <p className="text-2xs text-muted-foreground">
                       {new Date(e.created_at).toLocaleString("es-AR", {
                         day: "2-digit",
                         month: "2-digit",

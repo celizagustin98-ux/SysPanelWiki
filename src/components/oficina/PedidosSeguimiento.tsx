@@ -186,7 +186,7 @@ function ChipDesvio({ d }: { d: ReturnType<typeof desvioPrecios> }) {
     <span
       title={`Estimado ${pesos(d.estimado)} · pagado ${pesos(d.real)} (${d.items} ítems con precio real)`}
       className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        "rounded-full px-2 py-0.5 text-2xs font-semibold",
         Math.abs(p) < 5 ? "bg-muted text-muted-foreground" : p > 0 ? "bg-crit/12 text-crit" : "bg-ok/14 text-ok",
       )}
     >
@@ -236,7 +236,7 @@ function Chip({ className, children }: { className: string; children: React.Reac
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset",
+        "inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ring-1 ring-inset",
         className,
       )}
     >
@@ -456,7 +456,7 @@ export function PedidosHistorico() {
         <div className="panel p-3">
           <div className="mb-2 flex items-center justify-between">
             <p className="eyebrow">Últimos 6 meses</p>
-            <p className="flex items-center gap-3 text-[10px] text-muted-foreground">
+            <p className="flex items-center gap-3 text-2xs text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <span className="size-2 rounded-sm bg-violet-500/35" />
                 Pedido
@@ -491,7 +491,7 @@ export function PedidosHistorico() {
                 </div>
                 <span
                   className={cn(
-                    "text-[10px]",
+                    "text-2xs",
                     u.m.getMonth() === mes.getMonth() && u.m.getFullYear() === mes.getFullYear()
                       ? "font-semibold text-primary"
                       : "text-muted-foreground",
@@ -532,7 +532,7 @@ export function PedidosHistorico() {
       ) : visibles.length === 0 ? (
         <div className="empty-state panel bg-grid">
           <p className="text-sm font-semibold">No hay pedidos para mostrar</p>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-2sm text-muted-foreground">
             Cambiá el filtro, usá las flechas o tocá un mes del gráfico.
           </p>
         </div>
@@ -577,7 +577,7 @@ export function PedidosHistorico() {
                   title="Ver el detalle del pedido"
                 >
                   <BarraItems its={its} />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     <span className="num font-semibold text-foreground">{comprados}</span> de{" "}
                     {activos} comprados
                     {r.parcial ? ` · ${r.parcial} parcial` : ""}
@@ -778,7 +778,7 @@ function PedidoDetalle({
                     />
                     <p
                       className={cn(
-                        "mt-1 flex items-center gap-1 truncate text-[11px]",
+                        "mt-1 flex items-center gap-1 truncate text-2xs",
                         actual
                           ? "font-semibold text-foreground"
                           : pasado
@@ -795,7 +795,7 @@ function PedidoDetalle({
             </ol>
           )}
 
-          <p className="mt-3 flex items-start gap-2 rounded-lg bg-primary/8 px-3 py-2 text-[13px]">
+          <p className="mt-3 flex items-start gap-2 rounded-lg bg-primary/8 px-3 py-2 text-2sm">
             <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" />
             <span>
               <span className="font-semibold">Próximo paso: </span>
@@ -889,7 +889,7 @@ function PedidoDetalle({
 
         <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:overflow-hidden">
           <div className="px-5 py-4 lg:min-h-0 lg:overflow-y-auto">
-            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
+            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               {(["pendiente", "parcial", "comprado", "recibido", "cancelado"] as EstadoItem[]).map(
                 (k) => (
                   <span key={k} className="inline-flex items-center gap-1.5">
@@ -958,7 +958,7 @@ function PedidoDetalle({
                       <div className="w-44 shrink-0 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <Chip className={ESTADO_ITEM[e].chip}>{ESTADO_ITEM[e].label}</Chip>
-                          <span className="num text-[11px] text-muted-foreground">
+                          <span className="num text-2xs text-muted-foreground">
                             {fmt(c)}/{fmt(total)}
                           </span>
                         </div>
@@ -975,7 +975,7 @@ function PedidoDetalle({
                             style={{ width: `${Math.min(100, (rc / Math.max(1, total)) * 100)}%` }}
                           />
                         </div>
-                        <p className="text-[10.5px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           Recibido <span className="num">{fmt(rc)}</span> de {fmt(total)}
                         </p>
                       </div>
@@ -1122,7 +1122,7 @@ function PedidoDetalle({
                 <li className="text-xs text-muted-foreground">Todavía no hay movimientos.</li>
               )}
               {eventos.map((ev) => (
-                <li key={ev.id} className="relative pl-4 text-[12.5px]">
+                <li key={ev.id} className="relative pl-4 text-xs">
                   <span
                     className={cn(
                       "absolute left-0 top-1.5 size-2 rounded-full",
@@ -1134,7 +1134,7 @@ function PedidoDetalle({
                     )}
                   />
                   <p className="leading-snug">{ev.texto}</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-2xs text-muted-foreground">
                     {ev.autor_nombre || "—"} ·{" "}
                     {formatFecha(ev.created_at, {
                       day: "2-digit",
@@ -1145,10 +1145,10 @@ function PedidoDetalle({
                   </p>
                 </li>
               ))}
-              <li className="relative pl-4 text-[12.5px]">
+              <li className="relative pl-4 text-xs">
                 <span className="absolute left-0 top-1.5 size-2 rounded-full bg-slate-500" />
                 <p>Pedido generado</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-2xs text-muted-foreground">
                   {pedido.solicitante_nombre || "—"} ·{" "}
                   {formatFecha(pedido.created_at, {
                     day: "2-digit",
@@ -1404,7 +1404,7 @@ export function PendientesCompra() {
             type="button"
             onClick={() => setModo(k)}
             className={cn(
-              "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition",
+              "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition",
               modo === k
                 ? "bg-primary/12 text-primary"
                 : "text-muted-foreground hover:text-foreground",
@@ -1413,7 +1413,7 @@ export function PendientesCompra() {
             {label}
             <span
               className={cn(
-                "num rounded px-1.5 text-[11px] font-semibold",
+                "num rounded px-1.5 text-2xs font-semibold",
                 modo === k ? "bg-primary text-primary-foreground" : "bg-muted",
               )}
             >
@@ -1435,11 +1435,11 @@ export function PendientesCompra() {
           <p className="text-sm font-semibold">
             {modo === "comprar" ? "No queda nada por comprar" : "No queda nada por recibir"}
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">Todos los pedidos están al día.</p>
+          <p className="mt-1 text-2sm text-muted-foreground">Todos los pedidos están al día.</p>
         </div>
       ) : (
         <div className="panel overflow-hidden">
-          <div className="hidden grid-cols-[minmax(0,1fr)_110px_150px_auto] gap-3 border-b border-border/60 px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground md:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_110px_150px_auto] gap-3 border-b border-border/60 px-4 py-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground md:grid">
             <span>Ítem</span>
             <span>Pedido</span>
             <span>{modo === "comprar" ? "Falta comprar" : "Falta recibir"}</span>

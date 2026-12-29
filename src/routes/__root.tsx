@@ -43,7 +43,7 @@ function StatusFrame({
   return (
     <div className="grid min-h-[var(--av)] place-items-center px-4 py-10">
       <div className="panel w-full max-w-md px-6 py-8 text-center rise-in">
-        <div className="mb-4 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <div className="mb-4 inline-flex items-center gap-2 text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           <BrandMark className="size-7" />
           {marca.nombre}
         </div>
@@ -66,7 +66,7 @@ function StatusFrame({
             {secondaryLabel}
           </Link>
         </div>
-        {code ? <p className="mt-5 text-[11px] tracking-wide text-muted-foreground/70">{code}</p> : null}
+        {code ? <p className="mt-5 text-2xs tracking-wide text-muted-foreground/70">{code}</p> : null}
       </div>
     </div>
   );
@@ -149,7 +149,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#23272e" },
+      { name: "theme-color", content: "#0e1218" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Nodara" },
       { name: "mobile-web-app-capable", content: "yes" },
@@ -199,7 +199,7 @@ function RootComponent() {
           <Outlet />
           <TituloConMarca />
           {/* Carteles cortos (2,5 s) y como mucho 3 a la vez: antes quedaban 4 s o más y había que cerrarlos a mano. */}
-          <Toaster richColors position="top-right" closeButton duration={2500} visibleToasts={3} offset={{ top: 64, right: 16 }} />
+          <Toaster position="top-right" closeButton duration={2500} visibleToasts={3} offset={{ top: 72, right: 24 }} />
           <ConfirmarHost />
           <BarraCarga />
         </AuthProvider>

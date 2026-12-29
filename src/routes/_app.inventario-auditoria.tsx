@@ -169,7 +169,7 @@ function ListaAuditorias() {
                     </p>
                   </div>
                   <div className="hidden w-40 sm:block">
-                    <div className="flex justify-between text-[11px] text-muted-foreground">
+                    <div className="flex justify-between text-2xs text-muted-foreground">
                       <span>
                         {enc} / {a.esperados}
                       </span>
@@ -446,7 +446,7 @@ function DetalleAuditoria({ id }: { id: string }) {
                 <MapPin className="size-3.5" /> Ubicación actual (opcional)
               </Label>
               <Input id="ubi" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ej.: Box 3, Rack 1, oficina de jefatura" />
-              <p className="text-[11px] text-muted-foreground">Se guarda en cada equipo que escanees mientras esté escrita.</p>
+              <p className="text-2xs text-muted-foreground">Se guarda en cada equipo que escanees mientras esté escrita.</p>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <Checkbox checked={control} onCheckedChange={(v) => setControl(!!v)} />
@@ -550,7 +550,7 @@ function Lista({ filas, vacio }: { filas: { key: string; codigo: string; titulo:
           <span className="num w-24 shrink-0 text-xs font-semibold text-primary">{f.codigo}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm">{f.titulo ?? "—"}</p>
-            {f.sub && <p className="truncate text-[11px] text-muted-foreground">{f.sub}</p>}
+            {f.sub && <p className="truncate text-2xs text-muted-foreground">{f.sub}</p>}
           </div>
           {f.accion}
         </li>

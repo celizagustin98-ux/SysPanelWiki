@@ -156,7 +156,7 @@ export function Solicitudes({
               aria-pressed={filtro === k}
               onClick={() => setFiltro(k)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px] font-medium transition",
+                "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-2sm font-medium transition",
                 filtro === k
                   ? "bg-primary/12 text-primary"
                   : "text-muted-foreground hover:text-foreground",
@@ -165,7 +165,7 @@ export function Solicitudes({
               {l}
               <span
                 className={cn(
-                  "num inline-flex min-w-5 justify-center rounded px-1.5 text-[11px] font-semibold",
+                  "num inline-flex min-w-5 justify-center rounded px-1.5 text-2xs font-semibold",
                   filtro === k
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground",
@@ -202,7 +202,7 @@ export function Solicitudes({
               ? "No hay solicitudes esperando"
               : "No hay solicitudes en esta lista"}
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-2sm text-muted-foreground">
             {data.length === 0
               ? "Creá los lugares en «Lugares y QR», imprimí los carteles y pegalos: las solicitudes van a aparecer acá."
               : "Cuando alguien pida algo escaneando un QR, va a aparecer acá."}
@@ -417,7 +417,7 @@ function AceptarDialog({
             </div>
           </div>
           {solicitud && (
-            <p className="whitespace-pre-wrap rounded-lg bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+            <p className="whitespace-pre-wrap rounded-lg bg-muted/40 px-3 py-2 text-2sm text-muted-foreground">
               {solicitud.descripcion}
             </p>
           )}

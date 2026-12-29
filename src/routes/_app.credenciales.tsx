@@ -38,6 +38,7 @@ import {
 import { generarClave } from "@/lib/generar-clave";
 import { useRoles } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { colapsar } from "@/lib/movimiento";
 
 /** Días sin cambiar la clave a partir de los cuales se avisa. */
 const DIAS_CLAVE_VIEJA = 365;
@@ -224,6 +225,7 @@ function CredencialesPage() {
     const { error } = await api.from("credenciales").delete().eq("id", c.id);
     if (error) return toast.error(error.message);
     toast.success("Credencial eliminada");
+    await colapsar(c.id);
     void qc.invalidateQueries({ queryKey: ["credenciales"] });
   };
 
@@ -323,7 +325,7 @@ function CredencialesPage() {
                   </tr>
                 ))}
               {ordenadas.map((c) => (
-                <tr key={c.id} className="group border-b border-border/60 last:border-0 hover:bg-muted/20">
+                <tr key={c.id} data-fila={c.id} className="group border-b border-border/60 last:border-0 hover:bg-muted/20">
                   <td className="py-2.5 pl-4 pr-3">
                     <p className="flex items-center gap-1.5 font-medium">
                       {c.servicio}
@@ -333,7 +335,7 @@ function CredencialesPage() {
                         </span>
                       )}
                     </p>
-                    {c.notas && <p className="max-w-[260px] truncate text-[11px] text-muted-foreground" title={c.notas}>{c.notas}</p>}
+                    {c.notas && <p className="max-w-[260px] truncate text-2xs text-muted-foreground" title={c.notas}>{c.notas}</p>}
                     <AvisosClave s={saludDe.get(c.id)} rotar={c.rotar_cada_dias} vence={c.vence_el} />
                   </td>
                   <td className="hidden px-3 py-2.5 md:table-cell">
@@ -360,7 +362,7 @@ function CredencialesPage() {
                       <button
                         type="button"
                         onClick={() => void copiarAcceso(c)}
-                        className="ml-1 inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 align-middle font-sans text-[10.5px] text-muted-foreground hover:border-primary/50 hover:text-primary"
+                        className="ml-1 inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 align-middle font-sans text-2xs text-muted-foreground hover:border-primary/50 hover:text-primary"
                         title="Copia el usuario y después la clave"
                       >
                         <KeyRound className="size-3" /> Acceso
@@ -431,7 +433,7 @@ function AvisosClave({ s, rotar, vence }: { s?: Salud; rotar?: number | null; ve
   const dv = diasParaVencer(vence);
   const vencimiento =
     dv === null ? null : dv < 0 ? `Venció hace ${-dv} d` : dv === 0 ? "Vence hoy" : dv <= 30 ? `Vence en ${dv} d` : null;
-  if (!s) return vencimiento ? <p className="mt-0.5 text-[10.5px] font-medium text-crit">{vencimiento}</p> : null;
+  if (!s) return vencimiento ? <p className="mt-0.5 text-2xs font-medium text-crit">{vencimiento}</p> : null;
   const avisos: string[] = [];
   if (vencimiento) avisos.push(vencimiento);
   if (rotar && s.dias >= rotar) avisos.push("Toca cambiarla");
@@ -439,7 +441,7 @@ function AvisosClave({ s, rotar, vence }: { s?: Salud; rotar?: number | null; ve
   if (s.debil) avisos.push("Débil");
   if (s.dias >= DIAS_CLAVE_VIEJA) avisos.push(`Sin cambiar hace ${s.dias >= 730 ? `${Math.floor(s.dias / 365)} años` : `${Math.floor(s.dias / 30)} meses`}`);
   if (!avisos.length) return null;
-  return <p className="mt-0.5 text-[10.5px] font-medium text-warn">{avisos.join(" · ")}</p>;
+  return <p className="mt-0.5 text-2xs font-medium text-warn">{avisos.join(" · ")}</p>;
 }
 
 function CredDialog({
@@ -595,7 +597,7 @@ function CredDialog({
                   );
                 })}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               {permitidos.length ? "Solo estos roles (y los administradores) la ven, la revelan o la editan." : "Sin elegir: la ven todos los roles con acceso a Credenciales."}
             </p>
           </div>
@@ -640,11 +642,11 @@ function CredDialog({
                 onChange={(e) => setVence(e.target.value)}
                 className="[color-scheme:light] dark:[color-scheme:dark]"
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 Para cuentas, certificados o licencias que caducan. Avisa 15 días antes.
               </p>
             </div>
-            <p className="col-span-2 text-[11px] text-muted-foreground">Cuando toque cambiarla o esté por vencer, el responsable recibe el aviso en sus notificaciones.</p>
+            <p className="col-span-2 text-2xs text-muted-foreground">Cuando toque cambiarla o esté por vencer, el responsable recibe el aviso en sus notificaciones.</p>
           </div>
           <DialogFooter>
             <Button type="submit">{isEdit ? "Guardar cambios" : "Guardar"}</Button>

@@ -139,7 +139,7 @@ function OficinaPage() {
     <div className="space-y-3.5">
       <PageHeader title="Oficina" description="Internos, pedidos de compra, proveedores y actualizaciones de sistemas." />
 
-      <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1 shadow-xs">
+      <div className="flex w-fit flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs">
         {(
           [
             ["telefonos", "Teléfonos internos", Phone],
@@ -153,7 +153,7 @@ function OficinaPage() {
             type="button"
             onClick={() => setTab(k)}
             className={cn(
-              "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-[13px] font-medium transition-colors",
+              "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-2sm font-medium transition-colors",
               tab === k ? "bg-primary/12 text-primary" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -173,7 +173,7 @@ function OficinaPage() {
 
 /** Interno: en el celular se toca para llamar; en la PC se copia. */
 function BotonInterno({ interno, tactil, onCopiar }: { interno: string; tactil: boolean; onCopiar: (i: string) => Promise<void> }) {
-  const clase = "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-[13px] font-semibold tabular-nums hover:bg-muted";
+  const clase = "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-2sm font-semibold tabular-nums hover:bg-muted";
   if (tactil)
     return (
       <a href={`tel:${interno.replace(/[^\d+*#]/g, "")}`} className={cn(clase, "border-primary/30 text-primary")} title="Llamar">
@@ -427,8 +427,8 @@ function TelefonosPanel() {
               .map((row) => (
                 <li key={row.id} className="flex items-center gap-2 border-b border-border/40 px-3.5 py-1.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium">{row.nombre}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">{row.sector}</p>
+                    <p className="truncate text-2sm font-medium">{row.nombre}</p>
+                    <p className="truncate text-2xs text-muted-foreground">{row.sector}</p>
                   </div>
                   <BotonInterno interno={row.interno} tactil={tactil} onCopiar={copyInterno} />
                   <button type="button" onClick={() => alternarFavorito(row.id)} className="rounded p-1 text-warn hover:bg-muted" aria-label="Quitar de favoritos">
@@ -463,8 +463,8 @@ function TelefonosPanel() {
               {list.map((row) => (
                 <li key={row.id} className="group flex items-center gap-2 px-3.5 py-1.5 hover:bg-muted/30">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium">{row.nombre}</p>
-                    {row.notas && <p className="truncate text-[11px] text-muted-foreground">{row.notas}</p>}
+                    <p className="truncate text-2sm font-medium">{row.nombre}</p>
+                    {row.notas && <p className="truncate text-2xs text-muted-foreground">{row.notas}</p>}
                   </div>
                   <button
                     type="button"

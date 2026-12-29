@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api/client";
+import { colapsar } from "@/lib/movimiento";
 
 type Respuesta = { id: string; titulo: string; texto: string; usos: number };
 
@@ -54,6 +55,7 @@ export function RespuestasGuardadas({ texto, onElegir }: { texto: string; onEleg
   const borrar = async (r: Respuesta) => {
     const { error } = await api.from("ticket_respuestas").delete().eq("id", r.id);
     if (error) return toast.error(error.message);
+    await colapsar(r.id);
     void refrescar();
   };
 
@@ -73,10 +75,10 @@ export function RespuestasGuardadas({ texto, onElegir }: { texto: string; onEleg
         ) : (
           <ul className="max-h-64 space-y-0.5 overflow-y-auto">
             {visibles.map((r) => (
-              <li key={r.id} className="group flex items-start gap-1">
+              <li key={r.id} data-fila={r.id} className="group flex items-start gap-1">
                 <button type="button" onClick={() => void elegir(r)} className="fila-clic min-w-0 flex-1 rounded-md px-2 py-1.5 text-left">
-                  <p className="truncate text-[13px] font-medium">{r.titulo}</p>
-                  <p className="line-clamp-2 text-[11px] text-muted-foreground">{r.texto}</p>
+                  <p className="truncate text-2sm font-medium">{r.titulo}</p>
+                  <p className="line-clamp-2 text-2xs text-muted-foreground">{r.texto}</p>
                 </button>
                 <button type="button" onClick={() => void borrar(r)} className="mt-1 rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100" aria-label="Borrar respuesta">
                   <Trash2 className="size-3.5" />

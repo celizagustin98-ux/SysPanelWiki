@@ -252,7 +252,7 @@ export function CentroAyuda({
                 onClick={() => ir(i)}
                 aria-current={i === actual && !resultados ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-2sm transition-colors",
                   i === actual && !resultados
                     ? "bg-primary/10 font-medium text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -292,11 +292,11 @@ export function CentroAyuda({
                 <p className="flex items-center gap-2 font-semibold">
                   <I className="size-4 text-primary" /> <Resaltado texto={s.titulo} q={q.trim()} />
                 </p>
-                <p className="mt-1 text-[13px] text-muted-foreground">
+                <p className="mt-1 text-2sm text-muted-foreground">
                   <Resaltado texto={s.resumen} q={q.trim()} />
                 </p>
                 {pasos.slice(0, 3).map((p) => (
-                  <p key={p.titulo} className="mt-1.5 text-[13px]">
+                  <p key={p.titulo} className="mt-1.5 text-2sm">
                     <b>
                       <Resaltado texto={p.titulo} q={q.trim()} />:
                     </b>{" "}
@@ -331,12 +331,12 @@ export function CentroAyuda({
                   key={p.titulo}
                   className="flex gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
                 >
-                  <span className="num grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[11px] font-semibold text-primary-foreground">
+                  <span className="num grid size-6 shrink-0 place-items-center rounded-md bg-primary text-2xs font-semibold text-primary-foreground">
                     {i + 1}
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">{p.titulo}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                    <p className="mt-0.5 text-2sm leading-relaxed text-muted-foreground">
                       {p.detalle}
                     </p>
                   </div>
@@ -350,7 +350,7 @@ export function CentroAyuda({
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-info">
                 <Lightbulb className="size-3.5" /> Consejos
               </p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px]">
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-2sm">
                 {sec.consejos.map((c) => (
                   <li key={c}>{c}</li>
                 ))}

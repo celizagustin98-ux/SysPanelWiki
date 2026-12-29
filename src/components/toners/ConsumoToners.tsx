@@ -174,7 +174,7 @@ export function ConsumoToners({
                 type="button"
                 onClick={() => setDias(d)}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-[13px] font-medium transition",
+                  "rounded-md px-3 py-1.5 text-2sm font-medium transition",
                   dias === d
                     ? "bg-primary/12 text-primary"
                     : "text-muted-foreground hover:text-foreground",
@@ -233,7 +233,7 @@ export function ConsumoToners({
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-sm">
-                  <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <thead className="bg-muted/40 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 text-left">Modelo</th>
                       <th className="px-3 py-2 text-right">Stock</th>
@@ -305,7 +305,7 @@ export function ConsumoToners({
                   </tbody>
                 </table>
               </div>
-              <p className="border-t border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+              <p className="border-t border-border/50 px-4 py-2 text-2xs text-muted-foreground">
                 "Alcanza" es cuántos días dura el stock al ritmo del período elegido. "Sugerido"
                 cubre los próximos 30 días y deja el mínimo, descontando lo que ya está pedido.
               </p>

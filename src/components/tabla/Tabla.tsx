@@ -56,7 +56,7 @@ export function ThOrden<K extends string>({
   return (
     <th
       className={cn(
-        "px-3 py-2.5 font-medium",
+        "px-3 py-2.5 text-left font-medium",
         alinear === "right" && "text-right",
         alinear === "center" && "text-center",
         className,
@@ -81,7 +81,7 @@ export function ThOrden<K extends string>({
 
 /** Clase común del encabezado de las tablas de datos. */
 export const THEAD_CLASE =
-  "border-b border-border bg-muted/30 text-left text-[11px] uppercase tracking-wider text-muted-foreground";
+  "border-b border-border bg-muted/30 text-left text-2xs uppercase tracking-wider text-muted-foreground";
 
 export type OpcionFiltro = { valor: string; label: string; n?: number };
 
@@ -170,7 +170,7 @@ export function PieTabla({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-border/70 bg-muted/15 px-4 py-2 text-[11px] text-muted-foreground">
+    <div className="flex items-center justify-between gap-2 border-t border-border/70 bg-muted/15 px-4 py-2 text-2xs text-muted-foreground">
       <span>
         {mostrando === total
           ? `${total} registro${total === 1 ? "" : "s"}`

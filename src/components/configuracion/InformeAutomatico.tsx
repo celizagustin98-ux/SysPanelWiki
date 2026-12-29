@@ -183,7 +183,7 @@ export function InformeAutomatico() {
               placeholder="Remitente: Sistemas <sistemas@empresa.com>"
               aria-label="Remitente"
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               Puerto 587 (STARTTLS) o 465 (SSL). La contraseña se guarda cifrada.
             </p>
             <Button size="sm" variant="outline" onClick={() => void probar()} disabled={!!ocupado}>

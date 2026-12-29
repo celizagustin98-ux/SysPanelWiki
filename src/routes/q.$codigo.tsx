@@ -99,7 +99,7 @@ function Cabecera() {
         <BrandMark className="size-8" />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-sm font-semibold">{marca.nombre}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{marca.area}</p>
+          <p className="truncate text-2xs text-muted-foreground">{marca.area}</p>
         </div>
         {session && (
           <Button asChild size="sm" variant="ghost">

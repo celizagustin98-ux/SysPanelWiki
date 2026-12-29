@@ -139,7 +139,7 @@ export function AvisosExternos() {
         <CardHeader className="pb-2">
           <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
             <Bot className="size-4 text-primary" /> Conexión con Telegram
-            <span className={cn("ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium", data.tiene_token && data.chat_id ? "bg-ok/14 text-ok" : "bg-muted text-muted-foreground")}>
+            <span className={cn("ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-2xs font-medium", data.tiene_token && data.chat_id ? "bg-ok/14 text-ok" : "bg-muted text-muted-foreground")}>
               <span className="led" data-tone={data.tiene_token && data.chat_id ? "ok" : undefined} data-pulse={data.tiene_token && !!data.chat_id} />
               {data.tiene_token && data.chat_id ? "Conectado" : "Sin configurar"}
             </span>
@@ -262,7 +262,7 @@ export function AvisosExternos() {
           <ul className="grid gap-1 sm:grid-cols-2 xl:grid-cols-3">
             {COMANDOS.map(([c, d]) => (
               <li key={c} className="rounded-lg border border-border/70 px-2.5 py-1.5">
-                <code className="text-[13px] font-semibold text-primary">{c}</code>
+                <code className="text-2sm font-semibold text-primary">{c}</code>
                 <span className="block text-xs text-muted-foreground">{d}</span>
               </li>
             ))}

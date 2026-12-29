@@ -139,7 +139,7 @@ export function OperariosDialog({ rows, onDone }: { rows: OperarioRow[]; onDone:
                   !r.activo && "opacity-50",
                 )}
               >
-                <span className="inline-flex size-6 items-center justify-center rounded border bg-muted text-[11px] font-bold">
+                <span className="inline-flex size-6 items-center justify-center rounded border bg-muted text-2xs font-bold">
                   {r.code}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium">{r.nombre}</span>
@@ -158,7 +158,7 @@ export function OperariosDialog({ rows, onDone }: { rows: OperarioRow[]; onDone:
                   ))}
                 </select>
                 {!r.activo && (
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-2xs">
                     Inactivo
                   </Badge>
                 )}

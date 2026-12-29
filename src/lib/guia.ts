@@ -54,7 +54,7 @@ export const GUIA: SeccionGuia[] = [
       {
         titulo: "Mi cuenta",
         detalle:
-          "Tocá tu foto o tu nombre (arriba a la derecha o al pie del menú): ahí están Mi perfil, Configuración, el Centro de ayuda, el modo claro u oscuro, Accesibilidad y Cerrar sesión.",
+          "Tocá tu foto (al pie del menú, o arriba a la derecha en el celular): ahí están Mi perfil, Configuración, el Centro de ayuda, Accesibilidad y Cerrar sesión. El modo claro u oscuro se cambia con el sol o la luna de arriba.",
       },
     ],
     consejos: [

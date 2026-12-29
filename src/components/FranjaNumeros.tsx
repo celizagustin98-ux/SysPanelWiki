@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { Odometro } from "@/components/Vivo";
 import { cn } from "@/lib/utils";
 
 export type Celda = {
@@ -15,9 +16,10 @@ export type Celda = {
 export function FranjaNumeros({ celdas, className }: { celdas: Celda[]; className?: string }) {
   return (
     <section className={cn("panel overflow-hidden", className)}>
+      {/* Las líneas son el fondo que se ve entre celdas: siempre cierran, aunque cambie la cantidad por fila. */}
       <div
-        className="grid divide-border/60 [&>*:not(:last-child)]:border-r [&>*]:border-border/60"
-        style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${celdas.length > 4 ? 150 : 170}px, 1fr))` }}
+        className="grid grid-cols-2 gap-px bg-border [&>*:last-child:nth-child(odd)]:col-span-2 md:grid-cols-[repeat(var(--n),minmax(0,1fr))] md:[&>*:last-child:nth-child(odd)]:col-span-1"
+        style={{ "--n": celdas.length } as CSSProperties}
       >
         {celdas.map((c) => {
           const contenido = (
@@ -28,14 +30,14 @@ export function FranjaNumeros({ celdas, className }: { celdas: Celda[]; classNam
               </p>
               <p
                 className={cn(
-                  "num mt-0.5 text-2xl font-semibold tracking-tight",
+                  "mt-0.5 text-[1.75rem] font-bold leading-tight tracking-[-0.04em]",
                   c.tono === "crit" && "text-crit",
                   c.tono === "warn" && "text-[color-mix(in_oklab,var(--warn),var(--foreground)_20%)]",
                 )}
               >
-                {c.valor}
+                {typeof c.valor === "number" || (typeof c.valor === "string" && /^[\d.,/%\s]+$/.test(c.valor)) ? <Odometro valor={c.valor} /> : c.valor}
               </p>
-              {c.detalle ? <p className="text-[11.5px] leading-snug text-muted-foreground">{c.detalle}</p> : null}
+              {c.detalle ? <p className="text-xs leading-snug text-muted-foreground">{c.detalle}</p> : null}
             </>
           );
           return c.onClick ? (
@@ -44,12 +46,12 @@ export function FranjaNumeros({ celdas, className }: { celdas: Celda[]; classNam
               type="button"
               onClick={c.onClick}
               aria-pressed={c.activo}
-              className={cn("px-4 py-3 text-left transition-colors hover:bg-primary/5", c.activo && "bg-primary/8 shadow-[inset_0_-2px_0_var(--primary)]")}
+              className={cn("bg-card px-4 py-3.5 text-left transition-colors hover:bg-accent", c.activo && "bg-accent shadow-[inset_0_-2px_0_var(--primary)]")}
             >
               {contenido}
             </button>
           ) : (
-            <div key={c.label} className="px-4 py-3">
+            <div key={c.label} className="bg-card px-4 py-3.5">
               {contenido}
             </div>
           );

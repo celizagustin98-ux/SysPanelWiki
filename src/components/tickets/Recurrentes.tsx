@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { CATEGORIAS, PRIORIDADES, TIPOS, prioLabel } from "./constants";
 import { FRECUENCIAS, type Frecuencia } from "./recurrencia";
 import { lineasChecklist } from "./ChecklistTicket";
+import { colapsar } from "@/lib/movimiento";
 
 type Recurrente = {
   id: string;
@@ -78,6 +79,7 @@ export function Recurrentes({ perfiles, canWrite }: { perfiles: { id: string; fu
     if (!(await confirmar(`¿Eliminar «${r.titulo}»?`, { detalle: "Los tickets ya creados no se borran.", peligro: true }))) return;
     const { error } = await api.from("ticket_recurrentes").delete().eq("id", r.id);
     if (error) return toast.error(error.message);
+    await colapsar(r.id);
     void refrescar();
   };
 
@@ -99,9 +101,9 @@ export function Recurrentes({ perfiles, canWrite }: { perfiles: { id: string; fu
           ) : (
             <ul className="divide-y divide-border/60 rounded-lg border border-border">
               {lista.map((r) => (
-                <li key={r.id} className={cn("flex items-center gap-3 px-3 py-2.5", !r.activo && "opacity-55")}>
+                <li key={r.id} data-fila={r.id} className={cn("flex items-center gap-3 px-3 py-2.5", !r.activo && "opacity-55")}>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] font-medium">{r.titulo}</p>
+                    <p className="truncate text-2sm font-medium">{r.titulo}</p>
                     <p className="text-xs text-muted-foreground">
                       {FRECUENCIAS.find((f) => f.value === r.frecuencia)?.label} · {r.activo ? `próximo ${fecha(r.proxima)}` : "pausado"} · {nombre(r.asignado_a)}
                     </p>
