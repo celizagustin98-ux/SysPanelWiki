@@ -997,53 +997,6 @@
   cursor: grabbing;
   scale: 1.14;
 }
-.escena-ventana {
-  transition: fill-opacity 0.5s ease;
-}
-.escena-baliza {
-  animation: reloj-titila 2.2s ease-in-out infinite;
-}
-.escena-fugaz {
-  position: absolute;
-  width: 9rem;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, white, transparent);
-  rotate: -20deg;
-  transform-origin: left;
-  animation: escena-fugaz 0.9s ease-out both;
-}
-@keyframes escena-fugaz {
-  from {
-    transform: translateX(0) scaleX(0.1);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(-24rem) scaleX(1);
-    opacity: 0;
-  }
-}
-.escena-ave {
-  position: absolute;
-  width: 1.5rem;
-  animation: escena-ave 2.6s ease-out both;
-}
-.escena-ave path {
-  animation: escena-aletea 0.32s ease-in-out infinite alternate;
-  transform-origin: center;
-}
-@keyframes escena-ave {
-  to {
-    transform: translate(var(--vx), var(--vy)) scale(0.45);
-    opacity: 0;
-  }
-}
-@keyframes escena-aletea {
-  to {
-    transform: scaleY(0.25);
-  }
-}
-
 /* Tarjeta del ingreso: un brillo del borde sigue al mouse. */
 .tarjeta-luz {
   position: relative;
