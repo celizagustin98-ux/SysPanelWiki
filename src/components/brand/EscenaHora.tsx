@@ -1,12 +1,11 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { SalaServidores, type EstadoSala } from "@/components/brand/SalaServidores";
 import { quieto } from "@/lib/movimiento";
 import { cn } from "@/lib/utils";
 
 /*
- * Escena del ingreso: el cielo cambia con la hora de forma continua y el sol o la luna van por su arco.
- * Se puede jugar con ella: el sol y la luna se arrastran para adelantar la hora, las estrellas cerca del
- * mouse se conectan como una red, tocar el cielo suelta una estrella fugaz (o pájaros) y al escribir se
- * prenden ventanas en los edificios.
+ * Escena del ingreso: el cielo cambia con la hora de forma continua y el sol o la luna van por su arco (se
+ * pueden arrastrar para adelantar la hora). Delante, la red y la sala de servidores (SalaServidores).
  */
 
 /** Colores del cielo (arriba, medio, abajo) en horas clave; entre una y otra se mezclan. */
@@ -48,159 +47,12 @@ function colores(h: number) {
 /** Lugar en el cielo (en %) según cuánto recorrió de su arco (0 sale, 1 se pone). */
 const arco = (t: number) => ({ left: `${4 + 92 * t}%`, top: `${80 - 70 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.42)}%` });
 
-// Serie pseudoaleatoria fija: la misma ciudad y las mismas estrellas en cada visita.
-function serie(semilla: number) {
-  let s = semilla;
-  return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-}
+/** Cuánto hay de noche: 0 de día, 1 con la noche cerrada; en el amanecer y el atardecer pasa de a poco. */
+const sombraDe = (h: number) => Math.min(1, Math.max(0, h < 12 ? (8.4 - h) / 2 : (h - 17) / 2));
 
-type Edificio = { x: number; w: number; h: number; antena: boolean };
-function ciudad(semilla: number, minimo: number, maximo: number) {
-  const r = serie(semilla);
-  const e: Edificio[] = [];
-  for (let x = -20; x < 1620; ) {
-    const w = 46 + Math.floor(r() * 5) * 14;
-    e.push({ x, w, h: minimo + r() * (maximo - minimo), antena: r() > 0.78 });
-    x += w + (r() > 0.7 ? 10 : 2);
-  }
-  return e;
-}
-const FONDO = ciudad(11, 70, 150);
-const FRENTE = ciudad(5, 34, 104);
-const VENTANAS = (() => {
-  const r = serie(3);
-  return FRENTE.flatMap((e) => {
-    const v: { x: number; y: number; prendida: boolean }[] = [];
-    for (let x = e.x + 8; x < e.x + e.w - 9; x += 14) for (let y = 200 - e.h + 10; y < 186; y += 15) v.push({ x, y, prendida: r() > 0.72 });
-    return v;
-  });
-})();
-
-/** Estrellas en un canvas: titilan y las que están cerca del mouse se unen como nodos de una red. */
-const Estrellas = memo(function Estrellas({ visible }: { visible: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current;
-    const g = c?.getContext("2d");
-    if (!c || !g || !visible) return;
-    const r = serie(7);
-    const puntos = Array.from({ length: 110 }, () => ({ x: r(), y: r() * 0.74, t: 0.5 + r() * 1.3, f: r() * 6.3, v: 0.6 + r() * 1.4 }));
-    const mouse = { x: -999, y: -999 };
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const medir = () => {
-      c.width = c.clientWidth * dpr;
-      c.height = c.clientHeight * dpr;
-    };
-    const seguir = (e: PointerEvent) => {
-      const b = c.getBoundingClientRect();
-      mouse.x = e.clientX - b.left;
-      mouse.y = e.clientY - b.top;
-    };
-    const calma = quieto();
-    let raf = 0;
-    const dibujar = (ms: number) => {
-      const w = c.clientWidth;
-      const h = c.clientHeight;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, w, h);
-      const cerca: { x: number; y: number; d: number }[] = [];
-      for (const p of puntos) {
-        const x = p.x * w;
-        const y = p.y * h;
-        const d = Math.hypot(x - mouse.x, y - mouse.y);
-        const luz = Math.max(0, 1 - d / 190);
-        if (luz > 0) cerca.push({ x, y, d });
-        g.globalAlpha = Math.min(1, 0.45 + 0.4 * Math.sin((ms / 1000) * p.v + p.f) + luz);
-        g.fillStyle = luz > 0 ? "#cfe0ff" : "#fff";
-        g.beginPath();
-        g.arc(x, y, p.t + luz * 1.4, 0, 6.3);
-        g.fill();
-      }
-      g.strokeStyle = "#a9c6ff";
-      g.lineWidth = 1;
-      for (let i = 0; i < cerca.length; i++) {
-        const a = cerca[i];
-        g.globalAlpha = 0.5 * (1 - a.d / 190);
-        g.beginPath();
-        g.moveTo(mouse.x, mouse.y);
-        g.lineTo(a.x, a.y);
-        g.stroke();
-        for (let k = i + 1; k < cerca.length; k++) {
-          const b = cerca[k];
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d > 130) continue;
-          g.globalAlpha = 0.35 * (1 - d / 130);
-          g.beginPath();
-          g.moveTo(a.x, a.y);
-          g.lineTo(b.x, b.y);
-          g.stroke();
-        }
-      }
-      if (!calma) raf = requestAnimationFrame(dibujar);
-    };
-    medir();
-    raf = requestAnimationFrame(dibujar);
-    window.addEventListener("resize", medir);
-    if (!calma) window.addEventListener("pointermove", seguir, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", medir);
-      window.removeEventListener("pointermove", seguir);
-    };
-  }, [visible]);
-  return <canvas ref={ref} className={cn("absolute inset-0 size-full transition-opacity duration-700", visible ? "opacity-100" : "opacity-0")} />;
-});
-
-/** Edificios en el horizonte. De noche hay ventanas prendidas que cambian solas; `pulso` prende o apaga algunas. */
-const Ciudad = memo(function Ciudad({ noche, pulso }: { noche: boolean; pulso: number }) {
-  const [luces, setLuces] = useState(() => VENTANAS.map((v) => v.prendida));
-  const cambiar = (n: number, prender?: boolean) =>
-    setLuces((l) => {
-      const s = [...l];
-      for (let i = 0; i < n; i++) {
-        const k = Math.floor(Math.random() * s.length);
-        s[k] = prender ?? !s[k];
-      }
-      return s;
-    });
-  useEffect(() => {
-    if (quieto()) return;
-    const id = window.setInterval(() => cambiar(2), 1600);
-    return () => window.clearInterval(id);
-  }, []);
-  useEffect(() => {
-    if (pulso) cambiar(7, true);
-  }, [pulso]);
-  return (
-    <svg className="absolute inset-x-0 bottom-0 h-40 w-full sm:h-52" viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice">
-      <g className="escena-capa" style={{ "--f": 8, fill: noche ? "#141c3a" : "#a9c6e8" } as CSSProperties}>
-        {FONDO.map((e) => (
-          <rect key={e.x} x={e.x} y={200 - e.h} width={e.w} height={e.h + 20} />
-        ))}
-      </g>
-      <g className="escena-capa" style={{ "--f": 16 } as CSSProperties}>
-        <g style={{ fill: noche ? "#0a1022" : "#7fa5d3" }}>
-          {FRENTE.map((e) => (
-            <g key={e.x}>
-              <rect x={e.x} y={200 - e.h} width={e.w} height={e.h + 20} />
-              {e.antena && <rect x={e.x + e.w / 2 - 1} y={200 - e.h - 24} width={2} height={24} />}
-              {e.antena && <circle className="escena-baliza" cx={e.x + e.w / 2} cy={200 - e.h - 25} r={2.6} fill={noche ? "#ff8a83" : "#b8222a"} />}
-            </g>
-          ))}
-        </g>
-        {VENTANAS.map((v, i) => (
-          <rect key={i} className="escena-ventana" x={v.x} y={v.y} width={6} height={7} rx={1} fill={noche ? "#ffd58a" : "#ffffff"} fillOpacity={luces[i] ? (noche ? 0.9 : 0.75) : noche ? 0.07 : 0.2} />
-        ))}
-      </g>
-    </svg>
-  );
-});
-
-type Chispa = { id: number; x: number; y: number; noche: boolean };
-
-export function EscenaHora({ hora: h, pulso, onArrastrar, onSoltar }: { hora: number; pulso: number; onArrastrar: (h: number) => void; onSoltar: () => void }) {
+export function EscenaHora({ hora: h, pulso, estado, onArrastrar, onSoltar }: { hora: number; pulso: number; estado: EstadoSala; onArrastrar: (h: number) => void; onSoltar: () => void }) {
   const raiz = useRef<HTMLDivElement>(null);
-  const [chispas, setChispas] = useState<Chispa[]>([]);
+  const [onda, setOnda] = useState<{ x: number; y: number; id: number } | null>(null);
   const noche = h < 6.2 || h >= 19.2;
   const oscuro = cieloOscuro(h);
   const [a, b, c] = useMemo(() => colores(h), [h]);
@@ -241,17 +93,12 @@ export function EscenaHora({ hora: h, pulso, onArrastrar, onSoltar }: { hora: nu
     window.addEventListener("pointercancel", fin);
   };
 
-  const tocarCielo = (e: React.PointerEvent) => {
-    if (quieto()) return;
-    const nueva = { id: Date.now(), x: e.clientX, y: e.clientY, noche: oscuro };
-    setChispas((l) => [...l.slice(-5), nueva]);
-    window.setTimeout(() => setChispas((l) => l.filter((x) => x.id !== nueva.id)), 2700);
+  const tocar = (e: React.PointerEvent) => {
+    if (!quieto()) setOnda({ x: e.clientX, y: e.clientY, id: Date.now() });
   };
 
   return (
-    <div ref={raiz} aria-hidden className="escena absolute inset-0 select-none overflow-hidden" onPointerDown={tocarCielo} style={{ background: `linear-gradient(180deg, ${a} 0%, ${b} 58%, ${c} 100%)` }}>
-      <Estrellas visible={noche} />
-
+    <div ref={raiz} aria-hidden className="escena absolute inset-0 select-none overflow-hidden" onPointerDown={tocar} style={{ background: `linear-gradient(180deg, ${a} 0%, ${b} 58%, ${c} 100%)` }}>
       {luna > 0 && luna < 1 && (
         <div className="escena-capa absolute inset-0" style={{ "--f": 5, opacity: Math.min(1, luna * 9, (1 - luna) * 9) } as CSSProperties}>
           <div className="escena-astro absolute size-16 -translate-x-1/2 -translate-y-1/2 opacity-50 sm:size-24 lg:opacity-100" style={arco(luna)} onPointerDown={tomar} title="Arrastrame">
@@ -278,23 +125,10 @@ export function EscenaHora({ hora: h, pulso, onArrastrar, onSoltar }: { hora: nu
           <Nube className="top-[16%] w-60 opacity-85" s={80} d={-20} oscuro={oscuro} />
           <Nube className="top-[36%] w-40 opacity-60" s={105} d={-60} oscuro={oscuro} />
           <Nube className="top-[9%] w-32 opacity-50" s={130} d={-95} oscuro={oscuro} />
-          <Nube className="top-[58%] w-72 opacity-45" s={95} d={-5} oscuro={oscuro} />
         </div>
       )}
 
-      <Ciudad noche={oscuro} pulso={pulso} />
-
-      {chispas.map((x) =>
-        x.noche ? (
-          <span key={x.id} className="escena-fugaz" style={{ left: x.x, top: x.y }} />
-        ) : (
-          [0, 1, 2, 3, 4].map((i) => (
-            <svg key={`${x.id}-${i}`} viewBox="0 0 22 12" fill="none" stroke="#24406e" strokeWidth="2" strokeLinecap="round" className="escena-ave" style={{ left: x.x, top: x.y, animationDelay: `${i * 70}ms`, "--vx": `${(i - 2) * 90 + 60}px`, "--vy": `${-170 - (i % 3) * 60}px` } as CSSProperties}>
-              <path d="M2 9q4.5-7 9 0 4.5-7 9 0" />
-            </svg>
-          ))
-        ),
-      )}
+      <SalaServidores sombra={sombraDe(h)} estado={estado} pulso={pulso} onda={onda} />
     </div>
   );
 }

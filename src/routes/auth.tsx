@@ -22,9 +22,9 @@ import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { EscenaHora, cieloOscuro, escenaForzada } from "@/components/brand/EscenaHora";
-import { BotonTema, Descifrado, Odometro, Tilde } from "@/components/Vivo";
+import type { EstadoSala } from "@/components/brand/SalaServidores";
+import { Descifrado, Odometro, Tilde } from "@/components/Vivo";
 import { quieto } from "@/lib/movimiento";
-import { useTheme } from "@/lib/theme";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): { redirect?: string; vista?: string } => ({
@@ -45,7 +45,7 @@ const horaDe = (d: Date) => d.getHours() + d.getMinutes() / 60;
 
 /**
  * Hora que muestra la escena. Va con el reloj, salvo que se arrastre el sol o la luna (al soltar vuelve
- * suave a la hora real) o que se cambie claro/oscuro (queda fija en el mediodía o en la noche).
+ * suave a la hora real).
  */
 function useHoraEscena() {
   const [now, setNow] = useState<Date | null>(null);
@@ -85,7 +85,7 @@ function useHoraEscena() {
     cancelAnimationFrame(raf.current);
     ver(h);
   };
-  return { now, hora: mirando ?? base, mirando, fijar: setFija, arrastrar, soltar };
+  return { now, hora: mirando ?? base, mirando, arrastrar, soltar };
 }
 
 function AuthPage() {
@@ -93,17 +93,24 @@ function AuthPage() {
   const navigate = useNavigate();
   const { redirect, vista } = Route.useSearch();
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const { poner } = useTheme();
   const escena = useHoraEscena();
   const [pulso, setPulso] = useState(0);
   // Mientras se ve la salida (tilde y círculo de color) todavía no se cambia de pantalla.
   const [saliendo, setSaliendo] = useState<{ x: number; y: number } | null>(null);
   const [retenido, setRetenido] = useState(false);
 
+  const [intento, setIntento] = useState<EstadoSala>("normal");
+  const aviso = useRef(0);
+  useEffect(() => () => window.clearTimeout(aviso.current), []);
+
   const ingresar = async (usuario: string, clave: string) => {
-    if (quieto()) return signIn(usuario, clave);
-    setRetenido(true);
+    window.clearTimeout(aviso.current);
+    setIntento("verificando");
+    if (!quieto()) setRetenido(true);
     const r = await signIn(usuario, clave);
+    setIntento(r.error ? "error" : "listo");
+    if (r.error) aviso.current = window.setTimeout(() => setIntento("normal"), 1600);
+    if (quieto()) return r;
     if (r.error) {
       setRetenido(false);
       return r;
@@ -114,9 +121,17 @@ function AuthPage() {
     return r;
   };
 
+  const medido = useRef(false);
   const health = useQuery({
     queryKey: ["system-health"],
-    queryFn: () => api.system.health(),
+    queryFn: async () => {
+      // La primera consulta compite con la carga de la página: no sirve para medir la respuesta.
+      if (!medido.current) await api.system.health();
+      medido.current = true;
+      const t0 = performance.now();
+      const r = await api.system.health();
+      return { ...r, demora: Math.round(performance.now() - t0) };
+    },
     refetchInterval: 30_000,
     retry: false,
   });
@@ -136,33 +151,37 @@ function AuthPage() {
   }, [setupRequired]);
 
   const online = !!health.data?.ok && !health.isError;
+  const caido = health.isError || (!!health.data && !online);
   // Hasta saber la hora de la computadora se muestra el cielo de noche (igual en el servidor y en el navegador).
   const hora = escena.hora ?? 22;
   const oscuro = cieloOscuro(hora);
 
   return (
     <div className={cn("relative flex min-h-[var(--av)] flex-col overflow-hidden bg-background text-foreground", oscuro ? "dark" : "claro")}>
-      <EscenaHora hora={hora} pulso={pulso} onArrastrar={escena.arrastrar} onSoltar={escena.soltar} />
+      <EscenaHora hora={hora} pulso={pulso} estado={intento === "normal" && caido ? "caido" : intento} onArrastrar={escena.arrastrar} onSoltar={escena.soltar} />
 
-      <header className="pointer-events-none relative flex [&>*]:pointer-events-auto items-center justify-between gap-3 px-5 py-4 sm:px-8">
+      <header className="pointer-events-none relative flex [&>*]:pointer-events-auto items-center justify-between gap-3 px-5 py-3 sm:px-8 sm:py-4">
         <BrandLockup tone="default" />
-        <div className="flex items-center gap-2">
-        <BotonTema oscuro={oscuro} onCambiar={(b) => poner(oscuro ? "light" : "dark", b, () => escena.fijar(oscuro ? 12 : 22))} />
         <span
           className="inline-flex h-8 items-center gap-2 rounded-full bg-card/85 px-3 text-xs text-foreground"
           title={health.data?.version ?? undefined}
         >
           <span className="led" data-tone={health.data ? (online ? "ok" : "crit") : health.isError ? "crit" : undefined} data-pulse={online} />
           {health.data ? (online ? (health.data.maintenance ? "En mantenimiento" : "En línea") : "Sin respuesta") : health.isError ? "Sin respuesta" : "Conectando…"}
+          {online && health.data && (
+            <span className="num text-muted-foreground" title="Lo que tarda en responder el servidor">
+              {health.data.demora} ms
+            </span>
+          )}
         </span>
-        </div>
       </header>
 
-      <main className="pointer-events-none relative mx-auto grid w-full max-w-[92rem] flex-1 content-center items-center gap-8 px-5 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12 xl:px-14">
+      <main className="pointer-events-none relative mx-auto grid w-full max-w-[92rem] flex-1 content-center items-center gap-4 px-5 pb-[calc(max(5.25rem,16vh)+0.75rem)] sm:gap-6 sm:px-8 sm:pb-[calc(clamp(6.5rem,20vh,16rem)+2rem)] lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12 xl:px-14">
         <Reloj now={escena.now} mirando={escena.mirando} />
 
         <div
-          className="tarjeta-luz entra pointer-events-auto mx-auto w-full max-w-md rounded-3xl bg-card/92 p-6 shadow-[0_30px_80px_-30px_rgb(5_10_30/60%)] sm:p-8 lg:justify-self-end"
+          id="tarjeta-ingreso"
+          className="tarjeta-luz entra pointer-events-auto mx-auto w-full max-w-md rounded-3xl bg-card/92 p-5 shadow-[0_30px_80px_-30px_rgb(5_10_30/60%)] sm:p-7 lg:justify-self-end lg:[@media(max-height:760px)]:-mb-24"
           style={{ "--i": 3 } as CSSProperties}
           onPointerMove={seguirLuz}
           onKeyDown={(e) => e.key.length === 1 && setPulso((p) => p + 1)}
@@ -177,15 +196,12 @@ function AuthPage() {
               </button>
             </p>
           )}
+
+          <p className="mt-4 flex items-center gap-2 border-t border-border pt-3.5 text-xs text-muted-foreground">
+            <ShieldCheck className="size-3.5 shrink-0" /> Uso interno · cada ingreso queda registrado
+          </p>
         </div>
       </main>
-
-      <footer className="pointer-events-none relative flex justify-center px-5 pb-4 text-xs font-medium">
-        <span className="inline-flex items-center gap-2 rounded-full bg-card/92 px-3 py-1.5">
-        <ShieldCheck className="size-3.5" />
-        Uso interno · cada ingreso queda registrado
-        </span>
-      </footer>
 
       {saliendo && <div className="ingreso-sale" style={{ "--bx": `${saliendo.x}px`, "--by": `${saliendo.y}px` } as CSSProperties} />}
     </div>
@@ -210,7 +226,7 @@ function Reloj({ now, mirando }: { now: Date | null; mirando: number | null }) {
     <section className="mx-auto w-fit text-center lg:mx-0 lg:text-left" suppressHydrationWarning>
       <p className="entra text-xl font-semibold tracking-tight sm:text-2xl">{now ? <Descifrado texto={saludo} /> : "\u00a0"}</p>
       <p
-        className={cn("entra my-1 flex justify-center text-[clamp(5.25rem,25vw,9rem)] font-bold leading-[1.06] tracking-[-0.055em] transition-opacity duration-500 lg:justify-start lg:text-[clamp(8rem,18.5vw,19rem)]", !now && "opacity-0")}
+        className={cn("entra my-1 flex justify-center text-[clamp(5.25rem,25vw,9rem)] font-bold leading-[1.06] tracking-[-0.055em] transition-opacity duration-500 lg:justify-start lg:text-[clamp(8rem,min(18.5vw,36vh),19rem)]", !now && "opacity-0")}
         style={{ "--i": 1 } as CSSProperties}
       >
         {now && (
@@ -278,7 +294,7 @@ function LoginForm({
       <p className="mt-1 text-sm text-muted-foreground">Con tu usuario o correo del área.</p>
 
       <form
-        className={cn("mt-6 space-y-4", shaking && "shake")}
+        className={cn("mt-5 space-y-4", shaking && "shake")}
         onAnimationEnd={(e) => e.target === e.currentTarget && setShaking(false)}
         onSubmit={handle}
         noValidate
@@ -359,7 +375,7 @@ function LoginForm({
         </Button>
       </form>
 
-      <div className="mt-5">
+      <div className="mt-4">
         <button
           type="button"
           className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
