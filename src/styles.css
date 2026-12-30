@@ -1022,6 +1022,231 @@
   cursor: grabbing;
   scale: 1.14;
 }
+/* Alto de la sala de servidores: lo usan el lienzo, el equipo y el lugar que deja libre el contenido. */
+.ingreso {
+  --sala: max(7rem, 15vh);
+}
+@media (min-width: 40rem) {
+  .ingreso {
+    --sala: clamp(9rem, 22vh, 18rem);
+  }
+}
+@media (min-width: 64rem) {
+  .ingreso {
+    --sala: clamp(11rem, 35vh, 23rem);
+  }
+}
+/* El reloj: una pantalla colgada del techo. */
+.reloj-sala {
+  --seg: #8fd0ff;
+  position: relative;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1.25rem;
+  border: 2px solid #6d88bd;
+  background: linear-gradient(118deg, rgb(255 255 255 / 6%) 46%, transparent 46.2%) #071327;
+  box-shadow:
+    0 0 0 7px #0a1226,
+    0 24px 50px -18px rgb(3 8 24 / 70%);
+}
+@media (min-width: 40rem) {
+  .reloj-sala {
+    padding: 1.1rem 1.6rem;
+  }
+}
+[data-estado="error"] > .reloj-sala {
+  --seg: #ff6b6b;
+}
+[data-estado="listo"] > .reloj-sala {
+  --seg: #5cf0a8;
+}
+[data-estado="caido"] > .reloj-sala {
+  --seg: #ffb65c;
+}
+.reloj-seg {
+  fill: #13294f;
+  transition: fill 0.3s ease;
+}
+.reloj-seg[data-on="true"] {
+  fill: var(--seg);
+}
+.reloj-barra {
+  background: var(--seg);
+}
+.reloj-tensor {
+  position: absolute;
+  bottom: 100%;
+  width: 6px;
+  height: 100vh;
+  background: linear-gradient(90deg, #0a1226 2px, #6d88bd 2px 4px, #0a1226 4px);
+}
+@media (max-width: 63.99rem) {
+  .reloj-tensor {
+    display: none;
+  }
+}
+/* Equipo de la sala (Cuadrilla.tsx). */
+.tec-cuerpo {
+  display: block;
+  max-width: none;
+  width: calc(80px * var(--tec, 1));
+  height: calc(234px * var(--tec, 1));
+  margin-left: calc(-40px * var(--tec, 1));
+}
+.tec * {
+  transform-box: view-box;
+}
+.tec-pierna-a,
+.tec-pierna-b {
+  transform-origin: 0 -44px;
+}
+.tec-brazo-a,
+.tec-brazo-b {
+  transition: transform 0.25s;
+}
+.tec-brazo-a {
+  transform-origin: -11px -76px;
+}
+.tec-brazo-b {
+  transform-origin: 11px -76px;
+}
+.tec-ojos {
+  transform-origin: 0 -97px;
+  animation: tec-pestanea 4s infinite;
+}
+.tec-torso {
+  animation: tec-respira 2.4s ease-in-out infinite alternate;
+}
+.tec[data-pose="camina"] :is(.tec-pierna-a, .tec-brazo-b) {
+  animation: tec-paso 0.42s ease-in-out infinite alternate;
+}
+.tec[data-pose="camina"] :is(.tec-pierna-b, .tec-brazo-a) {
+  animation: tec-paso 0.42s ease-in-out infinite alternate-reverse;
+}
+.tec[data-pose="trabaja"] .tec-brazo-a {
+  transform: rotate(-92deg);
+  animation: tec-mano 0.47s ease-in-out infinite alternate-reverse;
+}
+.tec[data-pose="trabaja"] .tec-brazo-b {
+  transform: rotate(-96deg);
+  animation: tec-mano 0.35s ease-in-out infinite alternate;
+}
+.tec[data-pose="festeja"] .tec-brazo-a {
+  transform: rotate(155deg);
+}
+.tec[data-pose="festeja"] .tec-brazo-b {
+  transform: rotate(-155deg);
+}
+.tec[data-pose="festeja"] :is(.tec-torso, .tec-pierna-a, .tec-pierna-b) {
+  animation: tec-salta 0.3s ease-out infinite alternate;
+}
+.tec[data-pose="agarra"] .tec-brazo-a {
+  transform: rotate(-168deg);
+}
+.tec[data-pose="agarra"] .tec-brazo-b {
+  transform: rotate(168deg);
+}
+.tec[data-pose="saluda"] .tec-brazo-b {
+  animation: tec-saluda 0.25s ease-in-out infinite alternate;
+}
+@keyframes tec-respira {
+  to {
+    transform: translateY(-1.4px);
+  }
+}
+@keyframes tec-paso {
+  from {
+    transform: rotate(24deg);
+  }
+  to {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes tec-mano {
+  from {
+    transform: rotate(-104deg);
+  }
+  to {
+    transform: rotate(-82deg);
+  }
+}
+@keyframes tec-salta {
+  to {
+    transform: translateY(-13px);
+  }
+}
+@keyframes tec-saluda {
+  from {
+    transform: rotate(-135deg);
+  }
+  to {
+    transform: rotate(-165deg);
+  }
+}
+@keyframes tec-pestanea {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+.tec-globo {
+  position: relative;
+  translate: -50% -100%;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.75rem;
+  background: #f7fafd;
+  color: #0d1522;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgb(5 12 30 / 35%);
+  animation: tec-globo 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.tec-globo::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: inherit;
+  rotate: 45deg;
+}
+@keyframes tec-globo {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+/* Ficha de cada campo en el borde de la tarjeta: se enciende al completarlo, cuando entra su cable. */
+.campo-enchufe::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 6px);
+  left: calc(-1.75rem - 7px);
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid var(--color-card);
+  background: #6b7d9c;
+  transition:
+    background 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.campo-enchufe:has(input:not(:placeholder-shown))::before {
+  background: #3fd39a;
+  box-shadow: 0 0 0 3px rgb(63 211 154 / 35%);
+}
+@media (max-width: 63.99rem) {
+  .campo-enchufe::before {
+    display: none;
+  }
+}
 /* Tarjeta del ingreso: un brillo del borde sigue al mouse. */
 .tarjeta-luz {
   position: relative;
