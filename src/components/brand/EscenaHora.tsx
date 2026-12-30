@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SalaServidores, type EstadoSala } from "@/components/brand/SalaServidores";
+import { Cuadrilla } from "@/components/brand/Cuadrilla";
 import { quieto } from "@/lib/movimiento";
 import { cn } from "@/lib/utils";
 
 /*
  * Escena del ingreso: el cielo cambia con la hora de forma continua y el sol o la luna van por su arco (se
- * pueden arrastrar para adelantar la hora). Delante, la red y la sala de servidores (SalaServidores).
+ * pueden arrastrar para adelantar la hora). Delante, la sala de servidores (SalaServidores) y su equipo (Cuadrilla).
  */
 
 /** Colores del cielo (arriba, medio, abajo) en horas clave; entre una y otra se mezclan. */
@@ -55,28 +56,23 @@ const arco = (t: number) => {
 
 type Zona = { x: number; y: number; w: number; h: number };
 
-/** Zonas con texto directo sobre el cielo (reloj y marca): ahí nada brillante puede quedar detrás. */
+/** Zonas con texto directo sobre el cielo (la marca): ahí nada brillante puede quedar detrás. */
 function useZonasTexto(raiz: React.RefObject<HTMLDivElement | null>) {
   const [z, setZ] = useState<{ w: number; h: number; textos: Zona[] }>({ w: 0, h: 0, textos: [] });
   useEffect(() => {
     const medir = () => {
       const o = raiz.current?.getBoundingClientRect();
       if (!o) return;
-      const textos = ["reloj-ingreso", "saludo-ingreso", "marca-ingreso"].flatMap((id) => {
+      const textos = ["marca-ingreso"].flatMap((id) => {
         const b = document.getElementById(id)?.getBoundingClientRect();
         return b ? [{ x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height }] : [];
       });
       setZ({ w: o.width, h: o.height, textos });
     };
     medir();
-    // La entrada animada corre el reloj unos píxeles: se vuelve a medir cuando termina.
-    const t = window.setTimeout(medir, 1200);
     const ro = new ResizeObserver(medir);
     if (raiz.current) ro.observe(raiz.current);
-    const reloj = document.getElementById("reloj-ingreso");
-    if (reloj) ro.observe(reloj);
     return () => {
-      window.clearTimeout(t);
       ro.disconnect();
     };
   }, [raiz]);
@@ -95,8 +91,7 @@ export function EscenaHora({ hora: h, pulso, estado, onArrastrar, onSoltar }: { 
   const sol = (h - 5.6) / (20 - 5.6);
   const luna = ((h - 18.6 + 24) % 24) / 12.2;
   const zonas = useZonasTexto(raiz);
-  const reloj = zonas.textos[0];
-  /** Posición del astro; si toca el reloj o la marca queda como una sombra para que el texto se lea. */
+  /** Posición del astro; si toca la marca queda como una sombra para que el texto se lea. */
   const lugar = (t: number, diametro: number) => {
     const p = arco(t);
     const r = (zonas.w < 640 ? diametro * 0.7 : diametro) / 2 + 4;
@@ -105,11 +100,6 @@ export function EscenaHora({ hora: h, pulso, estado, onArrastrar, onSoltar }: { 
     const tapa = zonas.textos.some((z) => Math.hypot(x - Math.max(z.x, Math.min(x, z.x + z.w)), y - Math.max(z.y, Math.min(y, z.y + z.h))) < r);
     return { left: `${p.x}%`, top: `${p.y}%`, opacity: tapa ? 0.14 : 1 };
   };
-  // Las nubes se deshacen al pasar por detrás del reloj.
-  const despeje = reloj
-    ? `radial-gradient(ellipse ${Math.round(reloj.w * 0.78)}px ${Math.round(reloj.h * 0.82)}px at ${Math.round(reloj.x + reloj.w / 2)}px ${Math.round(reloj.y + reloj.h / 2)}px, transparent 72%, black 100%)`
-    : undefined;
-
   // Las capas se corren apenas según dónde está el mouse (más las de adelante): da profundidad.
   useEffect(() => {
     if (quieto() || !window.matchMedia("(hover: hover)").matches) return;
@@ -172,16 +162,15 @@ export function EscenaHora({ hora: h, pulso, estado, onArrastrar, onSoltar }: { 
       )}
 
       {!noche && (
-        <div className="pointer-events-none absolute inset-0" style={{ maskImage: despeje, WebkitMaskImage: despeje }}>
-        <div className="escena-capa absolute inset-0" style={{ "--f": 22 } as CSSProperties}>
+        <div className="escena-capa pointer-events-none absolute inset-0" style={{ "--f": 22 } as CSSProperties}>
           <Nube className="top-[16%] w-60 opacity-85" s={80} d={-20} oscuro={oscuro} />
           <Nube className="top-[36%] w-40 opacity-60" s={105} d={-60} oscuro={oscuro} />
           <Nube className="top-[9%] w-32 opacity-50" s={130} d={-95} oscuro={oscuro} />
         </div>
-        </div>
       )}
 
       <SalaServidores sombra={sombraDe(h)} estado={estado} pulso={pulso} onda={onda} />
+      <Cuadrilla estado={estado} hora={Math.floor(h)} />
     </div>
   );
 }

@@ -23,7 +23,8 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { EscenaHora, cieloOscuro, escenaForzada } from "@/components/brand/EscenaHora";
 import type { EstadoSala } from "@/components/brand/SalaServidores";
-import { Descifrado, Odometro, Tilde } from "@/components/Vivo";
+import { RelojSala } from "@/components/brand/RelojSala";
+import { Tilde } from "@/components/Vivo";
 import { quieto } from "@/lib/movimiento";
 
 export const Route = createFileRoute("/auth")({
@@ -152,13 +153,14 @@ function AuthPage() {
 
   const online = !!health.data?.ok && !health.isError;
   const caido = health.isError || (!!health.data && !online);
+  const estadoSala: EstadoSala = intento === "normal" && caido ? "caido" : intento;
   // Hasta saber la hora de la computadora se muestra el cielo de noche (igual en el servidor y en el navegador).
   const hora = escena.hora ?? 22;
   const oscuro = cieloOscuro(hora);
 
   return (
-    <div className={cn("relative flex min-h-[var(--av)] flex-col overflow-hidden bg-background text-foreground", oscuro ? "dark" : "claro")}>
-      <EscenaHora hora={hora} pulso={pulso} estado={intento === "normal" && caido ? "caido" : intento} onArrastrar={escena.arrastrar} onSoltar={escena.soltar} />
+    <div className={cn("ingreso relative flex min-h-[var(--av)] flex-col overflow-hidden bg-background text-foreground", oscuro ? "dark" : "claro")}>
+      <EscenaHora hora={hora} pulso={pulso} estado={estadoSala} onArrastrar={escena.arrastrar} onSoltar={escena.soltar} />
 
       <header className="pointer-events-none relative flex [&>*]:pointer-events-auto items-center justify-between gap-3 px-5 py-3 sm:px-8 sm:py-4">
         <div id="marca-ingreso" className="[--muted-foreground:var(--foreground)]">
@@ -178,12 +180,12 @@ function AuthPage() {
         </span>
       </header>
 
-      <main className="pointer-events-none relative mx-auto grid w-full max-w-[92rem] flex-1 content-center items-center gap-4 px-5 pb-[calc(max(5.25rem,16vh)+0.75rem)] sm:gap-6 sm:px-8 sm:pb-[calc(clamp(6.5rem,20vh,16rem)+2rem)] lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12 xl:px-14">
-        <Reloj now={escena.now} mirando={escena.mirando} />
+      <main className="pointer-events-none relative mx-auto grid w-full max-w-[92rem] flex-1 content-center items-center gap-3.5 px-5 pb-[calc(var(--sala)+1.25rem)] sm:gap-6 sm:px-8 sm:pb-[calc(var(--sala)+2.75rem)] lg:pb-[calc(var(--sala)+1.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12 xl:px-14">
+        <RelojSala now={escena.now} mirando={escena.mirando} estado={estadoSala} />
 
         <div
           id="tarjeta-ingreso"
-          className="tarjeta-luz entra pointer-events-auto mx-auto w-full max-w-md rounded-3xl border border-border bg-card/96 p-5 shadow-[0_30px_80px_-30px_rgb(5_10_30/60%)] sm:p-7 lg:justify-self-end lg:[@media(max-height:760px)]:-mb-24"
+          className="tarjeta-luz entra pointer-events-auto mx-auto w-full max-w-md rounded-3xl border border-border bg-card/96 p-5 shadow-[0_30px_80px_-30px_rgb(5_10_30/60%)] sm:p-7 lg:justify-self-end lg:[@media(max-height:900px)]:-mb-48"
           style={{ "--i": 3 } as CSSProperties}
           onPointerMove={seguirLuz}
           onKeyDown={(e) => e.key.length === 1 && setPulso((p) => p + 1)}
@@ -215,49 +217,6 @@ function seguirLuz(e: PointerEvent<HTMLDivElement>) {
   const r = e.currentTarget.getBoundingClientRect();
   e.currentTarget.style.setProperty("--cx", `${e.clientX - r.left}px`);
   e.currentTarget.style.setProperty("--cy", `${e.clientY - r.top}px`);
-}
-
-/** Reloj gigante: los números ruedan, y la línea de abajo se llena con los segundos. */
-function Reloj({ now, mirando }: { now: Date | null; mirando: number | null }) {
-  const h = mirando !== null ? Math.floor(mirando) : (now?.getHours() ?? 12);
-  const m = mirando !== null ? Math.floor((mirando % 1) * 60) : (now?.getMinutes() ?? 0);
-  const s = now?.getSeconds() ?? 0;
-  const saludo = h < 6 ? "Buenas noches" : h < 13 ? "Buen día" : h < 20 ? "Buenas tardes" : "Buenas noches";
-  const dos = (n: number) => String(n).padStart(2, "0");
-  return (
-    <section className="mx-auto w-fit text-center lg:mx-0 lg:text-left" suppressHydrationWarning>
-      <p className="entra text-xl font-semibold tracking-tight sm:text-2xl">
-        <span id="saludo-ingreso">{now ? <Descifrado texto={saludo} /> : "\u00a0"}</span>
-      </p>
-      <div id="reloj-ingreso">
-      <p
-        className={cn("entra my-1 flex justify-center text-[clamp(5.25rem,25vw,9rem)] font-bold leading-[1.06] tracking-[-0.055em] transition-opacity duration-500 lg:justify-start lg:text-[clamp(8rem,min(18.5vw,36vh),19rem)]", !now && "opacity-0")}
-        style={{ "--i": 1 } as CSSProperties}
-      >
-        {now && (
-          <>
-            <Odometro valor={dos(h)} />
-            <span aria-hidden className="reloj-dos-puntos mx-[0.02em] -mt-[0.07em] text-primary">
-              :
-            </span>
-            <Odometro valor={dos(m)} />
-          </>
-        )}
-      </p>
-      <div className="entra" style={{ "--i": 2 } as CSSProperties}>
-        <div className="h-1 overflow-hidden rounded-full bg-foreground/15" aria-hidden>
-          <div className="h-full origin-left rounded-full bg-primary transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${s / 59})`, transitionDuration: s === 0 ? "300ms" : undefined }} />
-        </div>
-        <p className="mt-3 flex items-baseline justify-between gap-4 text-base font-medium sm:text-lg">
-          <span className="first-letter:uppercase">
-            {mirando !== null ? "Soltá para volver a la hora de ahora" : (now?.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) ?? "\u00a0")}
-          </span>
-          {now && mirando === null && <Odometro className="num" valor={dos(s)} />}
-        </p>
-      </div>
-      </div>
-    </section>
-  );
 }
 
 function LoginForm({
@@ -296,7 +255,7 @@ function LoginForm({
 
   return (
     <div>
-      <h2 className="text-2xl font-bold tracking-[-0.03em]">Ingresá</h2>
+      <h2 className="text-2xl font-bold tracking-[-0.03em]">Conectate</h2>
       <p className="mt-1 text-sm text-muted-foreground">Con tu usuario o correo del área.</p>
 
       <form
@@ -307,7 +266,7 @@ function LoginForm({
       >
         <div className="space-y-1.5">
           <Label htmlFor="username">Usuario</Label>
-          <div className="campo-vivo relative">
+          <div className="campo-vivo campo-enchufe relative">
             <UserRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="username"
@@ -323,7 +282,7 @@ function LoginForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Contraseña</Label>
-          <div className="campo-vivo relative">
+          <div className="campo-vivo campo-enchufe relative">
             <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="password"
