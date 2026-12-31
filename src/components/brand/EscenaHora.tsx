@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SalaServidores, type EstadoSala } from "@/components/brand/SalaServidores";
 import { Cuadrilla } from "@/components/brand/Cuadrilla";
+import { momentoDe } from "@/components/brand/equipo-guion";
+import type { Ambiente } from "@/components/brand/equipo-motor";
 import { quieto } from "@/lib/movimiento";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +23,7 @@ const CIELOS: [number, [string, string, string]][] = [
   [24, ["#0a1026", "#15204a", "#2b3b74"]],
 ];
 
-const ESCENAS: Record<string, number> = { madrugada: 3, amanecer: 6.6, dia: 12, atardecer: 19, noche: 22 };
+const ESCENAS: Record<string, number> = { madrugada: 3, amanecer: 6.6, manana: 8, dia: 10, almuerzo: 12.5, merienda: 17, atardecer: 19, noche: 22 };
 
 /** Con `?escena=noche` se puede ver cada momento sin esperar la hora. */
 export function escenaForzada(): number | null {
@@ -85,6 +87,7 @@ const sombraDe = (h: number) => Math.min(1, Math.max(0, h < 12 ? (8.4 - h) / 2 :
 export function EscenaHora({ hora: h, pulso, estado, onArrastrar, onSoltar }: { hora: number; pulso: number; estado: EstadoSala; onArrastrar: (h: number) => void; onSoltar: () => void }) {
   const raiz = useRef<HTMLDivElement>(null);
   const [onda, setOnda] = useState<{ x: number; y: number; id: number } | null>(null);
+  const ambiente = useRef<Ambiente>({ corte: false, noche: false });
   const noche = h < 6.2 || h >= 19.2;
   const oscuro = cieloOscuro(h);
   const [a, b, c] = useMemo(() => colores(h), [h]);
@@ -169,8 +172,8 @@ export function EscenaHora({ hora: h, pulso, estado, onArrastrar, onSoltar }: { 
         </div>
       )}
 
-      <SalaServidores sombra={sombraDe(h)} estado={estado} pulso={pulso} onda={onda} />
-      <Cuadrilla estado={estado} hora={Math.floor(h)} />
+      <SalaServidores sombra={sombraDe(h)} estado={estado} pulso={pulso} onda={onda} ambiente={ambiente} />
+      <Cuadrilla estado={estado} momento={momentoDe(h)} ambiente={ambiente} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, type RefObject } from "react";
+import type { Ambiente } from "@/components/brand/equipo-motor";
 import { quieto } from "@/lib/movimiento";
 
 /*
@@ -221,6 +222,8 @@ type Props = {
   pulso: number;
   /** Último toque sobre la escena: suelta una onda. */
   onda: { x: number; y: number; id: number } | null;
+  /** Si la sala está a oscuras: de noche a medias, y del todo cuando el equipo corta la luz. */
+  ambiente: RefObject<Ambiente>;
 };
 
 export const SalaServidores = memo(function SalaServidores(props: Props) {
@@ -366,6 +369,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
     };
 
     let previo = 0;
+    let penumbra = 0;
     const dibujar = (ahora: number) => {
       const ms = calma ? 4000 : ahora;
       const { w, h, k } = plano;
@@ -430,6 +434,15 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
         g.drawImage(plano.noche, 0, h - alto, w, alto);
       }
 
+      const { corte, noche } = vivo.current.ambiente.current;
+      const meta = corte ? 0.72 : noche ? 0.38 : 0;
+      penumbra = calma ? meta : penumbra + (meta - penumbra) * Math.min(1, dt / (corte ? 60 : 400));
+      if (penumbra > 0.01) {
+        g.globalAlpha = penumbra;
+        g.fillStyle = "#03060f";
+        g.fillRect(0, plano.techo - 17 * k, w, h);
+      }
+
       // Tono general según lo que esté pasando
       const pasado = ahora - cambio.current;
       const cx = centro ?? w / 2;
@@ -439,7 +452,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
         if (estado === "listo") return calma || pasado * 2.4 > Math.abs(plano.racks[rack].x - cx) ? "#4be3a0" : null;
         return null;
       };
-      for (const l of plano.leds) {
+      for (const l of corte ? [] : plano.leds) {
         const forzado = tonoDe(l.rack);
         let cercania = Math.max(0, 1 - Math.hypot(l.x - mouse.x, l.y - mouse.y) / 90);
         for (const o of ondas.current) cercania = Math.max(cercania, 1 - Math.abs(Math.hypot(l.x - o.x, l.y - o.y) - radio(o)) / 60);
@@ -461,7 +474,7 @@ export const SalaServidores = memo(function SalaServidores(props: Props) {
       }
 
       // Pantallas: un trazo que late o renglones de consola que van subiendo.
-      for (const p of plano.pantallas) {
+      for (const p of corte ? [] : plano.pantallas) {
         const color = tonoDe(p.rack) ?? "#4be3a0";
         g.save();
         g.beginPath();
